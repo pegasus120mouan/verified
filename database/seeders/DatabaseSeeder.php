@@ -18,7 +18,8 @@ class DatabaseSeeder extends Seeder
         User::query()->updateOrCreate(
             ['login' => 'admin'],
             [
-                'name' => 'Administrateur',
+                'nom' => 'Administrateur',
+                'prenoms' => null,
                 'email' => 'admin@verif-ticket.test',
                 'password' => '12345',
             ]

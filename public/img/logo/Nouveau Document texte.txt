@@ -1,0 +1,319 @@
+sudo apt update && sudo apt upgrade -y
+    2  sudo apt install apache2 -y
+    3  sudo systemctl start apache2
+    4  sudo systemctl enable apache2
+    5  sudo apt install mysql-server -y
+    6  sudo mysql_secure_installation
+    7  sudo apt install php php-cli php-common php-mysql php-curl php-gd php-mbstring php-xml php-zip libapache2-mod-php -y
+    8  php -v
+    9  sudo nano /var/www/html/info.php
+   10  sudo rm /var/www/html/info.php
+   11  cd /var/www/html/
+   12  git clone  https://github.com/pegasus120mouan/unipalm_v3.git
+   13  ls
+   14  mv unipalm_v3 unipalm
+   15  cd /etc/apache2/
+   16  ll
+   17  cp apache2.conf unipalm.conf
+   18  nano unipalm.conf 
+   19  rm unipalm.conf 
+   20  cd sites-available/
+   21  ll
+   22  cp 000-default.conf unipalm.conf
+   23  nano unipalm.conf 
+   24  a2dissite 000-default.conf 
+   25  a2ensite unipalm.conf 
+   26  nano /etc/hostname 
+   27  nano /etc/ssh/sshd_config
+   28  /etc/init.d/ssh restart
+   29  ip add
+   30  reboot
+   31  passwd root
+   32  cd /var/www/html/
+   33  rm -R unipalm/
+   34  history
+   35  cd /var/www/html/
+   36  ll
+   37  rm -R unipalm/
+   38  history
+   39  git clone  https://github.com/pegasus120mouan/unipalm_v3.git
+   40  mv unipalm_v3 unipalm
+   41  cd /var/www/html/
+   42  ll
+   43  mv unipalm/
+   44  rm -R unipalm/
+   45  git clone  https://github.com/pegasus120mouan/unipalm_v3.git
+   46  ll
+   47  mv unipalm_v3 unipalm
+   48  ll
+   49  rm -R unipalm/
+   50  git clone  https://github.com/pegasus120mouan/unipalm_v3.git
+   51  mv unipalm_v3 unipalm
+   52  ls
+   53  cd unipalm/
+   54  ll
+   55  cd inc/functions/
+   56  ll
+   57  nano connexion.php 
+   58  cd ..
+   59  ll
+   60  chown -R 777 unipalm/
+   61  rm -R unipalm/
+   62  git clone  https://github.com/pegasus120mouan/unipalm_v3.git
+   63  ll
+   64  mv unipalm_v3 unipalm
+   65  rm -R unipalm/
+   66  ll
+   67  git clone  https://github.com/pegasus120mouan/unipalm_v3.git
+   68  mv unipalm_v3 unipalm
+   69  drwxr-xr-x 3 root root  4096 Dec 16 12:48 ../
+   70  rm -R unipalm/
+   71  git clone  https://github.com/pegasus120mouan/unipalm_v3.git
+   72  mv unipalm_v3 unipalm
+   73  rm -R unipalm/
+   74  git clone  https://github.com/pegasus120mouan/unipalm_v3.git
+   75  mv unipalm_v3 unipalm
+   76  cd /var/www/html/
+   77  ll
+   78  git clone https://github.com/pegasus120mouan/unipalm_v3.git
+   79  ll
+   80  mv unipalm_v3 unipalm
+   81  cd /var/www/html/
+   82  rm -R unipalm/
+   83  git clone https://github.com/pegasus120mouan/unipalm_v3.git
+   84  ll
+   85  mv unipalm_v3 unipalm
+   86  nano /etc/apache2/sites-available/unipalm.conf 
+   87  /etc/init.d/apache2 restart
+   88  /etc/init.d/apache2 stop
+   89  /etc/init.d/apache2 start
+   90  nano /etc/apache2/sites-available/unipalm.conf
+   91  sudo apt install certbot python3-certbot-apache -y
+   92  sudo certbot --apache
+   93  nano /etc/apache2/sites-available/unipalm.conf 
+   94  cd /etc/apache2/sites-available/
+   95  ll
+   96  nano unipalm.conf 
+   97  rm unipalm.conf 
+   98  cp 000-default.conf unipalm.conf
+   99  nano unipalm.conf 
+  100  /etc/init.d/apache2 start
+  101  sudo certbot --apache
+  102  sudo certbot renew --dry-run
+  103  ll
+  104  cd /var/www/html/
+  105  ll
+  106  mv unipalm unipalm23122025
+  107  git clone https://github.com/pegasus120mouan/unipalm_v3.git
+  108  ls
+  109  mv unipalm_v3 unipalm
+  110  ll
+  111  mv unipalm unipalm2312202501_new
+  112  ll
+  113  git clone https://github.com/pegasus120mouan/unipalm_v3.git
+  114  mv unipalm_v3 unipalm
+  115  cd /var/www/html/
+  116  ll
+  117  mv unipalm unipalm24122025
+  118  ll
+  119  git clone https://github.com/pegasus120mouan/unipalm_v3.git
+  120  mv unipalm_v3 unipalm
+  121  nano /etc/apache2/sites-available/unipalm.conf 
+  122  sudo a2dissite unipalm-le-ssl.conf
+  123  sudo systemctl reload apache2
+  124  sudo apachectl configtest
+  125  Syntax OK
+  126  sudo certbot certificates
+  127  sudo certbot delete --cert-name admin.unipalm.online
+  128  sudo certbot delete --cert-name admin.unipalm-ci.site
+  129  sudo certbot certificates
+  130  sudo a2ensite unipalm.conf
+  131  sudo systemctl reload apache2
+  132  sudo certbot --apache
+  133  sudo certbot certificates
+  134  nano /etc/apache2/sites-available/unipalm.conf 
+  135  cd /var/www/html/
+  136  ll
+  137  cp -R unipalm ancien
+  138  ll
+  139  cd ancien/
+  140  ll
+  141  cd ..
+  142  cd /etc/apache2/sites-
+  143  cd /etc/apache2/sites-available/
+  144  ll
+  145  cp unipalm.conf ancien.conf
+  146  nano ancien.conf 
+  147  a2ensite ancien.conf 
+  148  cd /var/www/html/ancien/inc/
+  149  ll
+  150  cd functions/
+  151  ls
+  152  nano connexion.php 
+  153  cd 
+  154  sudo certbot --apache -d ancien.unipalm.online
+  155  cd /var/www/html/
+  156  ll
+  157  mv unipalm unipalm06012026
+  158  git clone https://github.com/pegasus120mouan/unipalm_v3.git
+  159  mv unipalm_v3 unipalm
+  160  sudo -i
+  161  ll
+  162  cd /var/www/html/
+  163  ll
+  164  cp -R ancien gestcam
+  165  cd gestcam/
+  166  ll
+  167  cd /etc/apache2/sites-available/
+  168  ll
+  169  cp unipalm.conf pale.conf
+  170  nano pale.conf 
+  171  a2ensite pale.conf 
+  172  cd /var/www/html/gestcam/
+  173  ll
+  174  cd inc/functions/
+  175  ll
+  176  nano connexion.php 
+  177  sudo certbot --apache -d pale.unipalm.online
+  178  sudo certbot renew --dry-run
+  179  nano connexion.php 
+  180  cd /etc/apache2/
+  181  ip add
+  182  ls
+  183  cd sites-available/
+  184  ll
+  185  cat unipalm.conf 
+  186  cd 
+  187  cd /var/www/html/
+  188  ls
+  189  ll
+  190  rm -R gestcam/
+  191  cp -R unipalm getcam
+  192  ll
+  193  mv getcam gestcam
+  194  nano /etc/apache2/sites-available/pale.conf 
+  195  ll
+  196  a2ensite pale.conf 
+  197  /etc/init.d/apache2 restart
+  198  cd /var/www/html/gestcam/inc/functions/
+  199  nano connexion.php 
+  200  sudo -i
+  201  cd /var/www/html/
+  202  git clone https://github.com/pegasus120mouan/unipalm_v3.git
+  203  ll
+  204  mv unipalm unipalm13022026
+  205  mv unipalm_v3 unipalm
+  206  ip addr 
+  207  ll
+  208  rm ancien/
+  209  rm -R ancien/
+  210  ll
+  211  cp -R unipalm ancien
+  212  exit
+  213  cd /var/www/html/
+  214  mv unipalm unipalm01
+  215  cd 
+  216  exit
+  217  ip addr
+  218  cd /var/www/html/
+  219  ll
+  220  ip addr
+  221  cd
+  222  cd .ssh/
+  223  ll
+  224  pwd
+  225  touch authorized_keys 
+  226  nano authorized_keys 
+  227  chmod 600 authorized_keys 
+  228  grep -E '^(PubkeyAuthentication|PermitRootLogin|AuthorizedKeysFile|PasswordAuthentication)' /etc/ssh/sshd_config
+  229  nano authorized_keys 
+  230  cd /var/www/html/
+  231  mkdir unipalm
+  232  ll
+  233  cd unipalm
+  234  cd  ..
+  235  rmdir unipalm
+  236  mkdir unipalm
+  237  ls -a
+  238  cd unipalm
+  239  ls -a
+  240  git clone https://github.com/pegasus120mouan/unipalm_v3.git /var/www/html/unipalm
+  241  ll
+  242  ls -a
+  243  ll
+  244  ip addr
+  245  cd /var/www/html/ancien/
+  246  ll
+  247  cd functions/
+  248  ll
+  249  history
+  250  cd ..
+  251  cd inc/functions/
+  252  ll
+  253  nano connexion.php 
+  254  cd /var/www/html/
+  255  ll
+  256  cp -R unipalm unipalm_v1
+  257  cd /etc/apache2/sites-available/
+  258  ll
+  259  cp ancien.conf ancien_v1.conf
+  260  nano ancien_v1.conf 
+  261  ll
+  262  cd /var/www/html/
+  263  ll
+  264  cd /etc/apache2/sites-available/
+  265  nano ancien_v1.conf 
+  266  a2ensite ancien_v1.conf 
+  267  history
+  268  certbot delete --cert-name unipalm-v1.unipalm.online
+  269  certbot --apache -d unipalm-v1.unipalm.online
+  270  ip addr
+  271  curl -ksS https://korashield.online/api/agent/install.sh -o athena-xdr-agent.sh && sudo XDR_MANAGER='korashield.online' XDR_AGENT_GROUP='Fisher' bash ./athena-xdr-agent.sh
+  272  ip addr
+  273  clear
+  274  sudo systemctl status athena-xdr-agent
+  275  cbc hd bvjfnbfrjnc
+  276  cccccccccc
+  277  clear
+  278  sudo systemctl status athena-xdr-agent
+  279  curl -ksS https://korashield.online/api/agent/update.sh | sudo bash
+  280  sudo systemctl stop athena-xdr-agent
+  281  cat /opt/athena-xdr/config.conf
+  282  clear
+  283  curl -ksS https://korashield.online/api/agent/update.sh | sudo bash
+  284  sudo systemctl stop athena-xdr-agent
+  285  cat /opt/athena-xdr/config.conf
+  286  curl -ksS https://korashield.online/api/agent/update.sh | sudo bash
+  287  curl -ksS https://korashield.online/api/agent/scan.sh -o /tmp/scan.sh
+  288  chmod +x /tmp/scan.sh
+  289  source /opt/athena-xdr/config.conf
+  290  /tmp/scan.sh "SCAN-WMQ063AT9XQZ" "full"
+  291  curl -ksS https://korashield.online/api/agent/scan.sh -o /tmp/scan.sh
+  292  chmod +x /tmp/scan.sh
+  293  /tmp/scan.sh "SCAN-WMQ063AT9XQZ" "full"
+  294  cd /var/www/html/
+  295  history
+root@alerte:/var/www/html# git clone https://github.com/pegasus120mouan/verified.git
+Cloning into 'verified'...
+remote: Enumerating objects: 325, done.
+remote: Counting objects: 100% (325/325), done.
+remote: Compressing objects: 100% (275/275), done.
+remote: Total 325 (delta 13), reused 325 (delta 13), pack-reused 0 (from 0)
+Receiving objects: 100% (325/325), 6.22 MiB | 23.32 MiB/s, done.
+Resolving deltas: 100% (13/13), done.
+root@alerte:/var/www/html# ll
+total 64
+drwxr-xr-x 13 root root  4096 May 15 20:09 ./
+drwxr-xr-x  3 root root  4096 Dec 16 12:48 ../
+drwxr-xr-x 34 root root  4096 Feb 13 18:52 ancien/
+drwxr-xr-x 34 root root  4096 Feb  6 21:22 gestcam/
+-rw-r--r--  1 root root 10672 Dec 16 12:48 index.html
+drwxr-xr-x 35 root root  4096 May  7 21:57 unipalm/
+drwxr-xr-x 34 root root  4096 Feb 13 18:35 unipalm01/
+drwxr-xr-x 34 root root  4096 Dec 24 19:39 unipalm06012026/
+drwxr-xr-x 34 root root  4096 Jan  6 12:25 unipalm13022026/
+drwxr-xr-x 34 root root  4096 Dec 17 20:13 unipalm23122025/
+drwxr-xr-x 34 root root  4096 Dec 23 13:09 unipalm2312202501_new/
+drwxr-xr-x 34 root root  4096 Dec 23 15:23 unipalm24122025/
+drwxr-xr-x 35 root root  4096 Apr  9 11:51 unipalm_v1/
+drwxr-xr-x 12 root root  4096 May 15 20:09 verified/

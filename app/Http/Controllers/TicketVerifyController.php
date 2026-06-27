@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Ticket;
 use App\Services\PegasusMesTicketsLookup;
 use App\Services\TicketIntrouvableService;
 use Illuminate\Http\JsonResponse;
@@ -27,22 +26,6 @@ class TicketVerifyController extends Controller
         $idUsine = isset($validated['id_usine']) ? (int) $validated['id_usine'] : null;
         $numeroSaisi = trim($validated['numero']);
 
-        if (Ticket::existsByNumero($numeroSaisi)) {
-            return response()->json([
-                'valid' => false,
-                'reason' => 'already_verified',
-                'message' => 'Ce ticket a déjà été vérifié.',
-            ]);
-        }
-
-        if ($introuvables->existsInDatabase($numeroSaisi)) {
-            return response()->json([
-                'valid' => false,
-                'reason' => 'already_reported_introuvable',
-                'message' => $introuvables->messageForExisting($numeroSaisi),
-            ]);
-        }
-
         $result = $lookup->findTicket($numeroSaisi, $idUsine);
 
         if ($result['status'] === 'api_error') {
@@ -63,8 +46,9 @@ class TicketVerifyController extends Controller
 
         if ($result['status'] === 'found') {
             $ticket = $result['ticket'];
+            $introuvables->removeIfExists($numeroSaisi);
 
-            if (Ticket::existsByNumero((string) ($ticket['numero_ticket'] ?? ''))) {
+            if (! empty($ticket['verification'])) {
                 return response()->json([
                     'valid' => false,
                     'reason' => 'already_verified',
@@ -75,6 +59,14 @@ class TicketVerifyController extends Controller
             return response()->json([
                 'valid' => true,
                 'ticket' => $ticket,
+            ]);
+        }
+
+        if ($introuvables->existsInDatabase($numeroSaisi)) {
+            return response()->json([
+                'valid' => false,
+                'reason' => 'already_reported_introuvable',
+                'message' => $introuvables->messageForExisting($numeroSaisi),
             ]);
         }
 

@@ -2,75 +2,67 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
+use App\Support\UnipalmHttp;
 use Illuminate\Support\Str;
 
 class PegasusMesTicketsLookup
 {
     /**
-     * Recherche un ticket dans l’API mes_tickets (pagination complète jusqu’à la limite configurée).
-     *
      * @return array{status: 'found', ticket: array<string, mixed>}|array{status: 'not_found'}|array{status: 'wrong_usine'}|array{status: 'api_error', message: string}
      */
     public function findTicket(string $numeroSaisi, ?int $idUsine): array
     {
-        $needle = $this->normalizeNumero($numeroSaisi);
-        $url = config('services.pegasus.mes_tickets_url');
-        $maxPages = max(1, min(200, (int) config('services.pegasus.mes_tickets_max_pages', 100)));
+        $url = UnipalmHttp::mesTicketsUrl();
 
         try {
-            $page = 1;
-            $lastPage = 1;
+            $query = ['numero' => trim($numeroSaisi)];
+            if ($idUsine !== null && $idUsine > 0) {
+                $query['id_usine'] = $idUsine;
+            }
 
-            do {
-                $response = Http::timeout(30)
-                    ->acceptJson()
-                    ->get($url, ['page' => $page]);
+            $response = UnipalmHttp::client()->get($url, $query);
 
-                if (! $response->successful()) {
-                    return [
-                        'status' => 'api_error',
-                        'message' => 'Service tickets indisponible (HTTP '.$response->status().').',
-                    ];
+            if (! $response->successful()) {
+                return [
+                    'status' => 'api_error',
+                    'message' => 'Service tickets indisponible (HTTP '.$response->status().').',
+                ];
+            }
+
+            $data = $response->json();
+            $tickets = is_array($data['tickets'] ?? null) ? $data['tickets'] : [];
+
+            if ($tickets === []) {
+                if ($idUsine !== null && $idUsine > 0) {
+                    $fallback = UnipalmHttp::client()->get($url, ['numero' => trim($numeroSaisi)]);
+
+                    if ($fallback->successful()) {
+                        $fallbackTickets = is_array($fallback->json()['tickets'] ?? null)
+                            ? $fallback->json()['tickets']
+                            : [];
+
+                        if ($fallbackTickets !== []) {
+                            return ['status' => 'wrong_usine'];
+                        }
+                    }
                 }
 
-                $data = $response->json();
-                $lastPage = max(1, (int) ($data['pagination']['last_page'] ?? 1));
-                $tickets = is_array($data['tickets'] ?? null) ? $data['tickets'] : [];
+                return ['status' => 'not_found'];
+            }
 
-                foreach ($tickets as $ticket) {
-                    if (! $this->numeroMatches($ticket, $needle)) {
-                        continue;
-                    }
-
-                    $ticketUsine = (int) ($ticket['id_usine'] ?? 0);
-
-                    if ($idUsine !== null && $idUsine > 0 && $ticketUsine !== $idUsine) {
-                        return ['status' => 'wrong_usine'];
-                    }
-
-                    return ['status' => 'found', 'ticket' => $ticket];
-                }
-
-                $page++;
-            } while ($page <= $lastPage && $page <= $maxPages);
+            return ['status' => 'found', 'ticket' => $tickets[0]];
         } catch (\Throwable) {
             return ['status' => 'api_error', 'message' => 'Erreur lors de la vérification.'];
         }
-
-        return ['status' => 'not_found'];
     }
 
     /**
-     * Charge toutes les pages mes_tickets et indexe par numéro compact (espaces retirés, minuscules).
-     * À utiliser pour les imports en masse (ex. Excel).
-     *
      * @return array{ok: true, index: array<string, array<string, mixed>>}|array{ok: false, message: string}
      */
     public function fetchAllTicketsByCompactKey(): array
     {
         $index = [];
-        $url = config('services.pegasus.mes_tickets_url');
+        $url = UnipalmHttp::mesTicketsUrl();
         $maxPages = max(1, min(200, (int) config('services.pegasus.mes_tickets_max_pages', 100)));
 
         try {
@@ -78,9 +70,7 @@ class PegasusMesTicketsLookup
             $lastPage = 1;
 
             do {
-                $response = Http::timeout(60)
-                    ->acceptJson()
-                    ->get($url, ['page' => $page]);
+                $response = UnipalmHttp::client()->get($url, ['page' => $page]);
 
                 if (! $response->successful()) {
                     return [

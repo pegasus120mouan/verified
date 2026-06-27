@@ -12,6 +12,19 @@ class TicketIntrouvableService
         return TicketIntrouvable::findByNumero($numero) !== null;
     }
 
+    public function removeIfExists(string $numero): bool
+    {
+        $record = TicketIntrouvable::findByNumero($numero);
+
+        if ($record === null) {
+            return false;
+        }
+
+        $record->delete();
+
+        return true;
+    }
+
     /**
      * Enregistre le ticket introuvable en base locale. Retourne true si nouvel enregistrement.
      */
@@ -29,7 +42,7 @@ class TicketIntrouvableService
         }
 
         $record->loadMissing('utilisateur');
-        $par = $record->utilisateur?->name ?: $record->utilisateur?->login ?: 'un vérificateur';
+        $par = $record->utilisateur?->full_name ?: $record->utilisateur?->login ?: 'un vérificateur';
         $date = $record->created_at?->format('d/m/Y H:i') ?? '';
 
         return 'Ce numéro a déjà été signalé comme introuvable'

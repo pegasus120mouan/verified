@@ -222,7 +222,7 @@ class VerificationController extends Controller
             'nomUsine' => $nomUsine,
             'idUsine' => (int) $id_usine,
             'generatedAt' => Carbon::now()->format('d/m/Y H:i'),
-            'userName' => $request->user()->name ?: $request->user()->email,
+            'userName' => $request->user()->full_name ?: $request->user()->email,
         ])
             ->setPaper('a4', 'portrait')
             ->stream('tickets-introuvables-usine-' . $id_usine . '.pdf');
@@ -272,7 +272,7 @@ class VerificationController extends Controller
             'nomUsine' => $nomUsine,
             'idUsine' => (int) $id_usine,
             'generatedAt' => Carbon::now()->format('d/m/Y H:i'),
-            'userName' => $request->user()->name ?: $request->user()->email,
+            'userName' => $request->user()->full_name ?: $request->user()->email,
             'poidsTotal' => $poidsTotal,
         ])
             ->setPaper('a4', 'portrait')
@@ -287,7 +287,7 @@ class VerificationController extends Controller
         $page = max(1, (int) $request->query('page', 1));
         $search = trim((string) $request->query('search', ''));
 
-        $url = config('services.pegasus.mes_usines_url');
+        $url = \App\Support\UnipalmHttp::mesUsinesUrl();
         $query = array_filter([
             'page' => $page,
             'search' => $search !== '' ? $search : null,
@@ -298,8 +298,7 @@ class VerificationController extends Controller
         $error = null;
 
         try {
-            $response = Http::timeout(20)
-                ->acceptJson()
+            $response = \App\Support\UnipalmHttp::client()
                 ->get($url, $query);
 
             if ($response->successful()) {
@@ -439,7 +438,7 @@ class VerificationController extends Controller
             'filterDateDebut' => $filterDateDebut,
             'filterDateFin' => $filterDateFin,
             'totalPoidsKg' => $totalPoidsKg,
-            'verifierName' => $request->user()->name ?: $request->user()->email,
+            'verifierName' => $request->user()->full_name ?: $request->user()->email,
         ])
             ->setPaper('a4', 'portrait')
             ->stream('point-tonnage-usine-'.$idUsine.'.pdf');
@@ -450,13 +449,12 @@ class VerificationController extends Controller
      */
     private function fetchUsineFromApi(string $id_usine): array
     {
-        $url = config('services.pegasus.mes_usines_url');
+        $url = \App\Support\UnipalmHttp::mesUsinesUrl();
         $maxPages = 100;
 
         try {
             for ($page = 1; $page <= $maxPages; $page++) {
-                $response = Http::timeout(20)
-                    ->acceptJson()
+                $response = \App\Support\UnipalmHttp::client()
                     ->get($url, ['page' => $page]);
 
                 if (! $response->successful()) {

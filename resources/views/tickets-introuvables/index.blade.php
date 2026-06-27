@@ -124,7 +124,7 @@
                   <span class="badge bg-label-warning">{{ $raisonLabel }}</span>
                 </td>
                 <td>
-                  {{ $ticket->utilisateur?->name ?: ($ticket->utilisateur?->login ?? '—') }}
+                  {{ $ticket->utilisateur?->full_name ?: ($ticket->utilisateur?->login ?? '—') }}
                 </td>
                 <td class="text-nowrap">
                   {{ $ticket->created_at?->timezone(config('app.timezone'))->format('d/m/Y H:i') ?? '—' }}

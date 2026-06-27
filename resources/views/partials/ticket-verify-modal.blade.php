@@ -11,6 +11,7 @@
     aria-hidden="true"
     data-bs-backdrop="static"
     data-verify-url="{{ route('api.tickets.verify') }}"
+    data-mark-verified-url="{{ route('api.tickets.mark-verified') }}"
     data-store-url="{{ route('api.tickets.store') }}"
     data-csrf-token="{{ csrf_token() }}"
     data-verify-usine-id="{{ $tvUsine !== null ? $tvUsine : '' }}"
@@ -114,6 +115,7 @@
                 if (!modalEl || typeof bootstrap === 'undefined') return;
 
                 const verifyUrl = modalEl.getAttribute('data-verify-url');
+                const markVerifiedUrl = modalEl.getAttribute('data-mark-verified-url');
                 const storeUrl = modalEl.getAttribute('data-store-url');
                 const csrfToken = modalEl.getAttribute('data-csrf-token');
                 const usineIdRaw = modalEl.getAttribute('data-verify-usine-id');
@@ -138,13 +140,40 @@
                 }
 
                 let pendingDetailTicket = null;
+                let currentDetailTicket = null;
                 let detailReturnRow = null;
                 let reopenVerifyAfterDetail = false;
 
                 const feedbackModalEl = document.getElementById('tv-feedback-modal');
                 let feedbackModalBs = null;
+                let verificationPendingFeedbackActive = false;
                 if (feedbackModalEl) {
                     feedbackModalBs = new bootstrap.Modal(feedbackModalEl);
+                    feedbackModalEl.addEventListener('hidden.bs.modal', function () {
+                        verificationPendingFeedbackActive = false;
+                    });
+                }
+
+                function isInputVerificationSettled(inputEl) {
+                    const row = inputEl.closest('.tv-ticket-row');
+                    if (row && row.classList.contains('tv-introuvable-recorded')) return true;
+                    const v = inputEl.value.trim();
+                    if (v.length < 2) return true;
+                    return inputEl.classList.contains('is-valid') || inputEl.classList.contains('is-invalid');
+                }
+
+                function allVerificationsSettled() {
+                    const inputs = fieldsBox.querySelectorAll('input[name="tickets[]"]');
+                    if (!inputs.length) return true;
+                    return Array.from(inputs).every(isInputVerificationSettled);
+                }
+
+                function dismissVerificationPendingFeedbackIfReady() {
+                    if (!verificationPendingFeedbackActive || !feedbackModalBs || !feedbackModalEl) return;
+                    if (!feedbackModalEl.classList.contains('show')) return;
+                    if (!allVerificationsSettled()) return;
+                    verificationPendingFeedbackActive = false;
+                    feedbackModalBs.hide();
                 }
 
                 /**
@@ -202,6 +231,8 @@
 
                     if (titleEl) titleEl.textContent = title;
                     if (msgEl) msgEl.textContent = message;
+
+                    verificationPendingFeedbackActive = title === 'Vérification en cours';
 
                     if (typeof onHidden === 'function') {
                         feedbackModalEl.addEventListener('hidden.bs.modal', onHidden, { once: true });
@@ -362,6 +393,7 @@
 
                 function showTicketDetail(t) {
                     if (!detailModal || !detailModalEl) return;
+                    currentDetailTicket = t;
                     var titleEl = document.getElementById('td-title-text');
                     if (titleEl) {
                         var n = t.numero_ticket != null && String(t.numero_ticket).trim() !== '' ? String(t.numero_ticket) : '';
@@ -564,6 +596,7 @@
                                 if (body.ticket) {
                                     attachTicketToRow(row, body.ticket);
                                 }
+                                dismissVerificationPendingFeedbackIfReady();
                                 if (body.ticket && detailModal) {
                                     pendingDetailTicket = body.ticket;
                                     detailReturnRow = row;
@@ -601,9 +634,11 @@
                                     }
                                 }
                             }
+                            dismissVerificationPendingFeedbackIfReady();
                         })
                         .catch(function () {
                             setRowResult(row, false, 'Erreur réseau.');
+                            dismissVerificationPendingFeedbackIfReady();
                         });
                 }
 
@@ -678,14 +713,77 @@
                             modal.show();
                         }
                         detailReturnRow = null;
+                        currentDetailTicket = null;
                     });
 
                     var tdBtnVerify = document.getElementById('td-btn-verify');
                     if (tdBtnVerify) {
                         tdBtnVerify.addEventListener('click', function () {
-                            markUserVerified(detailReturnRow);
-                            detailReturnRow = null;
-                            if (detailModal) detailModal.hide();
+                            var ticket = currentDetailTicket;
+                            var row = detailReturnRow;
+                            if (!ticket || !ticket.id_ticket) {
+                                showFeedbackModal('danger', 'Erreur', 'Données ticket manquantes.');
+                                return;
+                            }
+                            if (!markVerifiedUrl || !csrfToken) {
+                                showFeedbackModal('danger', 'Configuration', 'Vérification indisponible (configuration serveur).');
+                                return;
+                            }
+                            var prevLabel = tdBtnVerify.textContent;
+                            tdBtnVerify.disabled = true;
+                            tdBtnVerify.textContent = 'Vérification…';
+                            fetch(markVerifiedUrl, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    Accept: 'application/json',
+                                    'X-CSRF-TOKEN': csrfToken,
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                },
+                                credentials: 'same-origin',
+                                body: JSON.stringify({ id_ticket: ticket.id_ticket }),
+                            })
+                                .then(function (r) {
+                                    return r.text().then(function (text) {
+                                        var j = {};
+                                        try {
+                                            j = JSON.parse(text);
+                                        } catch (e) {}
+                                        return { ok: r.ok, body: j };
+                                    });
+                                })
+                                .then(function (res) {
+                                    var body = res.body || {};
+                                    if (!res.ok || body.ok === false) {
+                                        showFeedbackModal(
+                                            'danger',
+                                            'Échec',
+                                            body.message || 'Impossible de marquer le ticket comme vérifié.'
+                                        );
+                                        return;
+                                    }
+                                    if (body.ticket) {
+                                        currentDetailTicket = body.ticket;
+                                        if (row) {
+                                            attachTicketToRow(row, body.ticket);
+                                        }
+                                    }
+                                    markUserVerified(row);
+                                    detailReturnRow = null;
+                                    if (detailModal) detailModal.hide();
+                                    showFeedbackModal(
+                                        'success',
+                                        'Ticket vérifié',
+                                        body.message || 'Le ticket a été marqué comme vérifié.'
+                                    );
+                                })
+                                .catch(function () {
+                                    showFeedbackModal('danger', 'Réseau', 'Erreur réseau. Réessayez dans un instant.');
+                                })
+                                .finally(function () {
+                                    tdBtnVerify.disabled = false;
+                                    tdBtnVerify.textContent = prevLabel;
+                                });
                         });
                     }
                 }

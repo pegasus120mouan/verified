@@ -109,7 +109,7 @@
               <ul class="navbar-nav flex-row align-items-center ms-md-auto">
                 @php
                   $authUser = auth()->user();
-                  $displayName = $authUser?->name ?: ($authUser?->email ?? 'Utilisateur');
+                  $displayName = $authUser?->full_name ?: ($authUser?->email ?? 'Utilisateur');
                 @endphp
                 <!-- Utilisateur -->
                 <li class="nav-item navbar-dropdown dropdown-user dropdown">

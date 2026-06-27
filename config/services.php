@@ -35,14 +35,15 @@ return [
         ],
     ],
 
+    'unipalm' => [
+        'base_url' => rtrim(env('UNIPALM_API_URL', 'http://v2-unipalm.test'), '/'),
+        'api_key' => env('UNIPALM_API_KEY'),
+    ],
+
     'pegasus' => [
-        'mes_usines_url' => env(
-            'VERIF_MES_USINES_URL',
-            'https://api.objetombrepegasus.online/api/verif/mes_usines.php'
-        ),
         'mes_tickets_url' => env(
             'VERIF_MES_TICKETS_URL',
-            'https://api.objetombrepegasus.online/api/verif/mes_tickets.php'
+            rtrim(env('UNIPALM_API_URL', 'http://v2-unipalm.test'), '/').'/api/verif/tickets'
         ),
         'mes_tickets_max_pages' => (int) env('VERIF_MES_TICKETS_MAX_PAGES', 100),
         'agents_url' => env(

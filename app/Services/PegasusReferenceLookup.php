@@ -19,14 +19,15 @@ class PegasusReferenceLookup
     public function usinesById(): array
     {
         return Cache::remember('pegasus_ref_usines_by_id_v1', self::CACHE_TTL_SECONDS, function (): array {
-            $url = config('services.pegasus.mes_usines_url');
+            $url = \App\Support\UnipalmHttp::mesUsinesUrl();
             $map = [];
             $page = 1;
             $lastPage = 1;
 
             try {
                 do {
-                    $response = Http::timeout(20)->acceptJson()->get($url, ['page' => $page]);
+                    $response = \App\Support\UnipalmHttp::client()
+                        ->get($url, ['page' => $page]);
                     if (! $response->successful()) {
                         break;
                     }

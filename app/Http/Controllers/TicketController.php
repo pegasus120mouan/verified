@@ -115,7 +115,7 @@ class TicketController extends Controller
             'filterAgentLabel' => $filterAgentLabel,
             'filterDateDebut' => $filterDateDebut,
             'filterDateFin' => $filterDateFin,
-            'verifierName' => $request->user()->name ?: $request->user()->email,
+            'verifierName' => $request->user()->full_name ?: $request->user()->email,
         ])
             ->setPaper('a4', 'portrait')
             ->stream('mes-tickets.pdf');

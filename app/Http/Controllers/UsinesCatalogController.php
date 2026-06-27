@@ -28,8 +28,7 @@ class UsinesCatalogController extends Controller
         $error = null;
 
         try {
-            $response = Http::timeout(20)
-                ->acceptJson()
+            $response = \App\Support\UnipalmHttp::client()
                 ->get($url, $query);
 
             if ($response->successful()) {
