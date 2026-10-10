@@ -42,7 +42,7 @@ class PegasusMesTicketsLookup
                             : [];
 
                         if ($fallbackTickets !== []) {
-                            return ['status' => 'wrong_usine'];
+                            return ['status' => 'wrong_usine', 'ticket' => $fallbackTickets[0]];
                         }
                     }
                 }

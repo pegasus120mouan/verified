@@ -3,8 +3,10 @@
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\TicketController;
+use App\Http\Controllers\TicketConformController;
 use App\Http\Controllers\TicketIntrouvableController;
 use App\Http\Controllers\TicketMarkVerifiedController;
+use App\Http\Controllers\TicketRejectController;
 use App\Http\Controllers\TicketStoreController;
 use App\Http\Controllers\TicketVerifyController;
 use App\Http\Controllers\UsinesCatalogController;
@@ -56,6 +58,8 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/api/tickets/verify', TicketVerifyController::class)->name('api.tickets.verify');
     Route::post('/api/tickets/mark-verified', TicketMarkVerifiedController::class)->name('api.tickets.mark-verified');
+    Route::post('/api/tickets/reject', TicketRejectController::class)->name('api.tickets.reject');
+    Route::post('/api/tickets/conform', TicketConformController::class)->name('api.tickets.conform');
     Route::post('/api/tickets', TicketStoreController::class)->name('api.tickets.store');
 
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');

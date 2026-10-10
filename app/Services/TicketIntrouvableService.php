@@ -45,6 +45,16 @@ class TicketIntrouvableService
         $par = $record->utilisateur?->full_name ?: $record->utilisateur?->login ?: 'un vérificateur';
         $date = $record->created_at?->format('d/m/Y H:i') ?? '';
 
+        if ($record->raison === 'non_conforme') {
+            $motif = trim((string) $record->motif);
+
+            return 'Ce ticket a déjà été rejeté comme non conforme'
+                .($date !== '' ? ' le '.$date : '')
+                .' par '.$par
+                .($motif !== '' ? ' ('.$motif.')' : '')
+                .'.';
+        }
+
         return 'Ce numéro a déjà été signalé comme introuvable'
             .($date !== '' ? ' le '.$date : '')
             .' par '.$par.'.';

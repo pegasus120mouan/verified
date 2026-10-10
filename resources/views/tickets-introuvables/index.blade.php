@@ -43,6 +43,16 @@
       </span>
     </div>
 
+    @if (session('flash_success'))
+      <div class="alert alert-success">{{ session('flash_success') }}</div>
+    @endif
+    @if (session('flash_warning'))
+      <div class="alert alert-warning">{{ session('flash_warning') }}</div>
+    @endif
+    @if (session('flash_error'))
+      <div class="alert alert-danger">{{ session('flash_error') }}</div>
+    @endif
+
     <div class="card app-list-card border-0 shadow-sm">
       <div class="card-header app-list-card-header border-bottom bg-transparent px-4 py-3">
         <form method="get" action="{{ route('tickets-introuvables.index') }}" class="row g-2 g-md-3 align-items-end">
@@ -100,6 +110,7 @@
                 $nomUsine = $ticket->id_usine ? ($usineNames[$ticket->id_usine] ?? null) : null;
                 $raisonLabel = match ($ticket->raison) {
                     'not_found' => 'Ticket introuvable dans la base Générale',
+                    'non_conforme' => 'Ticket non conforme'.($ticket->motif ? ' : '.$ticket->motif : ''),
                     default => $ticket->raison,
                 };
               @endphp
@@ -135,9 +146,10 @@
                   @endif
                   <form action="{{ route('tickets-introuvables.reverify', $ticket->id) }}" method="POST" class="d-inline reverify-form">
                     @csrf
-                    <button type="submit" class="btn btn-sm btn-outline-primary btn-reverify" title="Re-vérifier dans l'API">
-                      <i class="bx bx-refresh btn-icon"></i>
+                    <button type="submit" class="btn btn-sm btn-outline-success btn-reverify" title="Revérifier et rendre conforme">
+                      <i class="bx bx-check btn-icon"></i>
                       <i class="bx bx-loader-alt bx-spin btn-loader d-none"></i>
+                      <span class="btn-label ms-1">Rendre conforme</span>
                     </button>
                   </form>
                 </td>
@@ -182,14 +194,20 @@
 @push('scripts')
   <script>
     document.querySelectorAll('.reverify-form').forEach(form => {
-      form.addEventListener('submit', function() {
+      form.addEventListener('submit', function(e) {
+        if (!window.confirm('Revérifier ce ticket et le rendre conforme s’il existe dans la base générale ?')) {
+          e.preventDefault();
+          return;
+        }
         const btn = this.querySelector('.btn-reverify');
         const icon = btn.querySelector('.btn-icon');
         const loader = btn.querySelector('.btn-loader');
-        
+        const label = btn.querySelector('.btn-label');
+
         btn.disabled = true;
         icon.classList.add('d-none');
         loader.classList.remove('d-none');
+        if (label) label.textContent = 'Vérification…';
       });
     });
   </script>

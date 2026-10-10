@@ -12,6 +12,8 @@
     data-bs-backdrop="static"
     data-verify-url="{{ route('api.tickets.verify') }}"
     data-mark-verified-url="{{ route('api.tickets.mark-verified') }}"
+    data-reject-url="{{ route('api.tickets.reject') }}"
+    data-conform-url="{{ route('api.tickets.conform') }}"
     data-store-url="{{ route('api.tickets.store') }}"
     data-csrf-token="{{ csrf_token() }}"
     data-verify-usine-id="{{ $tvUsine !== null ? $tvUsine : '' }}"
@@ -72,7 +74,23 @@
             <div class="modal-body pt-4" id="ticket-detail-modal-body"></div>
             <div class="modal-footer border-top-0 d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                <button type="button" class="btn btn-danger" id="td-btn-reject">Non conforme</button>
                 <button type="button" class="btn btn-primary ms-auto" id="td-btn-verify">Vérifier</button>
+                <div id="td-reject-box" class="d-none w-100 mt-2">
+                    <label class="form-label" for="td-reject-motif">Pourquoi ce ticket n'est pas conforme ?</label>
+                    <textarea
+                        class="form-control"
+                        id="td-reject-motif"
+                        rows="2"
+                        maxlength="500"
+                        placeholder="Ex. le poids ou le véhicule ne correspond pas au ticket papier"
+                    ></textarea>
+                    <p id="td-reject-error" class="text-danger small mt-2 mb-0 d-none" role="alert"></p>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <button type="button" class="btn btn-outline-secondary" id="td-btn-reject-cancel">Annuler</button>
+                        <button type="button" class="btn btn-danger ms-auto" id="td-btn-reject-confirm">Confirmer le rejet</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -116,6 +134,8 @@
 
                 const verifyUrl = modalEl.getAttribute('data-verify-url');
                 const markVerifiedUrl = modalEl.getAttribute('data-mark-verified-url');
+                const rejectUrl = modalEl.getAttribute('data-reject-url');
+                const conformUrl = modalEl.getAttribute('data-conform-url');
                 const storeUrl = modalEl.getAttribute('data-store-url');
                 const csrfToken = modalEl.getAttribute('data-csrf-token');
                 const usineIdRaw = modalEl.getAttribute('data-verify-usine-id');
@@ -140,7 +160,9 @@
                 }
 
                 let pendingDetailTicket = null;
+                let pendingDetailConform = false;
                 let currentDetailTicket = null;
+                let currentDetailConform = false;
                 let detailReturnRow = null;
                 let reopenVerifyAfterDetail = false;
 
@@ -156,7 +178,7 @@
 
                 function isInputVerificationSettled(inputEl) {
                     const row = inputEl.closest('.tv-ticket-row');
-                    if (row && row.classList.contains('tv-introuvable-recorded')) return true;
+                    if (row && (row.classList.contains('tv-introuvable-recorded') || row.classList.contains('tv-non-conforme'))) return true;
                     const v = inputEl.value.trim();
                     if (v.length < 2) return true;
                     return inputEl.classList.contains('is-valid') || inputEl.classList.contains('is-invalid');
@@ -391,9 +413,10 @@
                     box.classList.remove('d-none');
                 }
 
-                function showTicketDetail(t) {
+                function showTicketDetail(t, conform) {
                     if (!detailModal || !detailModalEl) return;
                     currentDetailTicket = t;
+                    currentDetailConform = !!conform;
                     var titleEl = document.getElementById('td-title-text');
                     if (titleEl) {
                         var n = t.numero_ticket != null && String(t.numero_ticket).trim() !== '' ? String(t.numero_ticket) : '';
@@ -450,8 +473,28 @@
                         '</span></div>' +
                         '</div>';
 
+                    var motif = t.motif_non_conforme != null ? String(t.motif_non_conforme).trim() : '';
+                    var banner = currentDetailConform
+                        ? '<div class="alert alert-warning mb-3">Ce ticket a été signalé non conforme'
+                            + (motif !== '' ? ' : ' + esc(motif) : '')
+                            + '. Si ces informations étaient fausses, vous pouvez le rendre conforme.</div>'
+                        : '';
+
                     var body = document.getElementById('ticket-detail-modal-body');
-                    if (body) body.innerHTML = '<div class="row">' + left + right + '</div>';
+                    if (body) body.innerHTML = banner + '<div class="row">' + left + right + '</div>';
+                    var rejectBox = document.getElementById('td-reject-box');
+                    var rejectMotif = document.getElementById('td-reject-motif');
+                    var rejectError = document.getElementById('td-reject-error');
+                    if (rejectBox) rejectBox.classList.add('d-none');
+                    if (rejectMotif) rejectMotif.value = '';
+                    if (rejectError) {
+                        rejectError.textContent = '';
+                        rejectError.classList.add('d-none');
+                    }
+                    var verifyBtn = document.getElementById('td-btn-verify');
+                    if (verifyBtn) verifyBtn.textContent = currentDetailConform ? 'Rendre conforme' : 'Vérifier';
+                    var rejectBtn = document.getElementById('td-btn-reject');
+                    if (rejectBtn) rejectBtn.classList.toggle('d-none', currentDetailConform);
 
                     detailModal.show();
                 }
@@ -492,7 +535,7 @@
                     const icon = row.querySelector('.tv-ticket-icon');
                     const fb = row.querySelector('.tv-ticket-feedback');
                     const inp = row.querySelector('.tv-ticket-input');
-                    row.classList.remove('tv-user-verified', 'tv-introuvable-recorded');
+                    row.classList.remove('tv-user-verified', 'tv-introuvable-recorded', 'tv-non-conforme');
                     clearRowTicket(row);
                     if (icon) {
                         icon.classList.add('d-none');
@@ -550,14 +593,20 @@
                     }
                 }
 
-                function markUserVerified(row) {
+                function markUserVerified(row, message) {
                     if (!row) return;
                     row.classList.add('tv-user-verified');
+                    row.classList.remove('tv-non-conforme', 'tv-introuvable-recorded');
+                    const inp = row.querySelector('.tv-ticket-input');
+                    if (inp) {
+                        inp.classList.remove('is-invalid');
+                        inp.classList.add('is-valid');
+                    }
                     const fb = row.querySelector('.tv-ticket-feedback');
                     if (fb) {
-                        fb.classList.remove('text-danger');
+                        fb.classList.remove('text-danger', 'text-warning');
                         fb.classList.add('text-success');
-                        fb.textContent = 'Vérification confirmée.';
+                        fb.textContent = message || 'Vérification confirmée.';
                     }
                 }
 
@@ -623,6 +672,20 @@
                                             'warning',
                                             'Ticket déjà vérifié',
                                             msg || 'Ce ticket a déjà été vérifié.'
+                                        );
+                                    } else if (body.reason === 'non_conforme' && body.ticket && detailModal) {
+                                        setRowResult(row, false, msg);
+                                        pendingDetailTicket = body.ticket;
+                                        pendingDetailConform = true;
+                                        detailReturnRow = row;
+                                        reopenVerifyAfterDetail = true;
+                                        modal.hide();
+                                    } else if (body.reason === 'non_conforme') {
+                                        setRowResult(row, false, msg);
+                                        showFeedbackModal(
+                                            'danger',
+                                            'Ticket non conforme',
+                                            msg || 'Ce ticket a été rejeté : les informations ne sont pas conformes.'
                                         );
                                     } else if (body.reason === 'already_reported_introuvable') {
                                         markRowIntrouvable(row, msg);
@@ -699,8 +762,10 @@
                 modalEl.addEventListener('hidden.bs.modal', function () {
                     if (pendingDetailTicket && detailModal) {
                         var t = pendingDetailTicket;
+                        var conform = pendingDetailConform;
                         pendingDetailTicket = null;
-                        showTicketDetail(t);
+                        pendingDetailConform = false;
+                        showTicketDetail(t, conform);
                         return;
                     }
                     resetSteps();
@@ -714,6 +779,7 @@
                         }
                         detailReturnRow = null;
                         currentDetailTicket = null;
+                        currentDetailConform = false;
                     });
 
                     var tdBtnVerify = document.getElementById('td-btn-verify');
@@ -721,18 +787,20 @@
                         tdBtnVerify.addEventListener('click', function () {
                             var ticket = currentDetailTicket;
                             var row = detailReturnRow;
+                            var conform = currentDetailConform;
                             if (!ticket || !ticket.id_ticket) {
                                 showFeedbackModal('danger', 'Erreur', 'Données ticket manquantes.');
                                 return;
                             }
-                            if (!markVerifiedUrl || !csrfToken) {
+                            var actionUrl = conform ? conformUrl : markVerifiedUrl;
+                            if (!actionUrl || !csrfToken) {
                                 showFeedbackModal('danger', 'Configuration', 'Vérification indisponible (configuration serveur).');
                                 return;
                             }
                             var prevLabel = tdBtnVerify.textContent;
                             tdBtnVerify.disabled = true;
-                            tdBtnVerify.textContent = 'Vérification…';
-                            fetch(markVerifiedUrl, {
+                            tdBtnVerify.textContent = conform ? 'Confirmation…' : 'Vérification…';
+                            fetch(actionUrl, {
                                 method: 'POST',
                                 headers: {
                                     'Content-Type': 'application/json',
@@ -741,7 +809,10 @@
                                     'X-Requested-With': 'XMLHttpRequest',
                                 },
                                 credentials: 'same-origin',
-                                body: JSON.stringify({ id_ticket: ticket.id_ticket }),
+                                body: JSON.stringify({
+                                    id_ticket: ticket.id_ticket,
+                                    numero_ticket: ticket.numero_ticket || '',
+                                }),
                             })
                                 .then(function (r) {
                                     return r.text().then(function (text) {
@@ -768,13 +839,16 @@
                                             attachTicketToRow(row, body.ticket);
                                         }
                                     }
-                                    markUserVerified(row);
+                                    markUserVerified(row, conform ? 'Ticket rendu conforme.' : 'Vérification confirmée.');
                                     detailReturnRow = null;
+                                    currentDetailConform = false;
                                     if (detailModal) detailModal.hide();
                                     showFeedbackModal(
                                         'success',
-                                        'Ticket vérifié',
-                                        body.message || 'Le ticket a été marqué comme vérifié.'
+                                        conform ? 'Ticket conforme' : 'Ticket vérifié',
+                                        body.message || (conform
+                                            ? 'Le ticket a été revérifié et rendu conforme.'
+                                            : 'Le ticket a été marqué comme vérifié.')
                                     );
                                 })
                                 .catch(function () {
@@ -786,6 +860,137 @@
                                 });
                         });
                     }
+                }
+
+                var tdBtnReject = document.getElementById('td-btn-reject');
+                var tdRejectBox = document.getElementById('td-reject-box');
+                var tdRejectMotif = document.getElementById('td-reject-motif');
+                var tdRejectError = document.getElementById('td-reject-error');
+                var tdBtnRejectCancel = document.getElementById('td-btn-reject-cancel');
+                var tdBtnRejectConfirm = document.getElementById('td-btn-reject-confirm');
+
+                function hideRejectBox() {
+                    if (tdRejectBox) tdRejectBox.classList.add('d-none');
+                    if (tdRejectMotif) tdRejectMotif.value = '';
+                    if (tdRejectError) {
+                        tdRejectError.textContent = '';
+                        tdRejectError.classList.add('d-none');
+                    }
+                }
+
+                function markRowNonConforme(row, message) {
+                    if (!row) return;
+                    const icon = row.querySelector('.tv-ticket-icon');
+                    const fb = row.querySelector('.tv-ticket-feedback');
+                    const inp = row.querySelector('.tv-ticket-input');
+                    row.classList.add('tv-non-conforme');
+                    row.classList.remove('tv-user-verified', 'tv-introuvable-recorded');
+                    clearRowTicket(row);
+                    if (icon) {
+                        icon.classList.remove('d-none', 'bg-label-secondary', 'bg-label-success', 'bg-label-warning');
+                        icon.classList.add('bg-label-danger');
+                        icon.innerHTML = '<i class="bx bx-x-circle text-danger fs-4"></i>';
+                    }
+                    if (inp) {
+                        inp.classList.remove('is-valid');
+                        inp.classList.add('is-invalid');
+                    }
+                    if (fb) {
+                        fb.classList.remove('text-success', 'text-warning');
+                        fb.classList.add('text-danger');
+                        fb.textContent = message || 'Ticket non conforme.';
+                    }
+                }
+
+                if (tdBtnReject) {
+                    tdBtnReject.addEventListener('click', function () {
+                        if (tdRejectBox) tdRejectBox.classList.remove('d-none');
+                        if (tdRejectMotif) tdRejectMotif.focus();
+                    });
+                }
+                if (tdBtnRejectCancel) {
+                    tdBtnRejectCancel.addEventListener('click', hideRejectBox);
+                }
+                if (tdBtnRejectConfirm) {
+                    tdBtnRejectConfirm.addEventListener('click', function () {
+                        var ticket = currentDetailTicket;
+                        var row = detailReturnRow;
+                        var motif = tdRejectMotif ? tdRejectMotif.value.trim() : '';
+                        if (tdRejectError) {
+                            tdRejectError.textContent = '';
+                            tdRejectError.classList.add('d-none');
+                        }
+                        if (!ticket || !ticket.id_ticket) {
+                            showFeedbackModal('danger', 'Erreur', 'Données ticket manquantes.');
+                            return;
+                        }
+                        if (motif.length < 3) {
+                            if (tdRejectError) {
+                                tdRejectError.textContent = 'Indiquez pourquoi le ticket n\'est pas conforme (au moins 3 caractères).';
+                                tdRejectError.classList.remove('d-none');
+                            }
+                            return;
+                        }
+                        if (!rejectUrl || !csrfToken) {
+                            showFeedbackModal('danger', 'Configuration', 'Rejet indisponible (configuration serveur).');
+                            return;
+                        }
+                        var prevLabel = tdBtnRejectConfirm.textContent;
+                        tdBtnRejectConfirm.disabled = true;
+                        tdBtnRejectConfirm.textContent = 'Rejet…';
+                        fetch(rejectUrl, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                Accept: 'application/json',
+                                'X-CSRF-TOKEN': csrfToken,
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                            credentials: 'same-origin',
+                            body: JSON.stringify({
+                                id_ticket: ticket.id_ticket,
+                                numero_ticket: ticket.numero_ticket || '',
+                                id_usine: ticket.id_usine || null,
+                                motif: motif,
+                            }),
+                        })
+                            .then(function (r) {
+                                return r.text().then(function (text) {
+                                    var j = {};
+                                    try {
+                                        j = JSON.parse(text);
+                                    } catch (e) {}
+                                    return { ok: r.ok, body: j };
+                                });
+                            })
+                            .then(function (res) {
+                                var body = res.body || {};
+                                if (!res.ok || body.ok === false) {
+                                    showFeedbackModal(
+                                        'danger',
+                                        'Échec',
+                                        body.message || 'Impossible de marquer le ticket comme non conforme.'
+                                    );
+                                    return;
+                                }
+                                markRowNonConforme(row, 'Ticket non conforme.');
+                                hideRejectBox();
+                                detailReturnRow = null;
+                                if (detailModal) detailModal.hide();
+                                showFeedbackModal(
+                                    'danger',
+                                    'Ticket non conforme',
+                                    body.message || 'Le ticket a été rejeté : les informations ne sont pas conformes.'
+                                );
+                            })
+                            .catch(function () {
+                                showFeedbackModal('danger', 'Réseau', 'Erreur réseau. Réessayez dans un instant.');
+                            })
+                            .finally(function () {
+                                tdBtnRejectConfirm.disabled = false;
+                                tdBtnRejectConfirm.textContent = prevLabel;
+                            });
+                    });
                 }
 
                 btnNext.addEventListener('click', function () {
@@ -832,7 +1037,7 @@
                     }
                     const invalid = Array.from(inputs).filter(function (i) {
                         const r = i.closest('.tv-ticket-row');
-                        return i.classList.contains('is-invalid') && !(r && r.classList.contains('tv-introuvable-recorded'));
+                        return i.classList.contains('is-invalid') && !(r && (r.classList.contains('tv-introuvable-recorded') || r.classList.contains('tv-non-conforme')));
                     });
                     if (invalid.length) {
                         showFeedbackModal(
@@ -844,7 +1049,7 @@
                     }
                     const pending = Array.from(inputs).filter(function (i) {
                         const r = i.closest('.tv-ticket-row');
-                        if (r && r.classList.contains('tv-introuvable-recorded')) return false;
+                        if (r && (r.classList.contains('tv-introuvable-recorded') || r.classList.contains('tv-non-conforme'))) return false;
                         const v = i.value.trim();
                         return v.length >= 2 && !i.classList.contains('is-valid');
                     });
@@ -860,7 +1065,7 @@
                     const payloads = [];
                     var missingData = false;
                     ticketRows.forEach(function (r) {
-                        if (r.classList.contains('tv-introuvable-recorded')) return;
+                        if (r.classList.contains('tv-introuvable-recorded') || r.classList.contains('tv-non-conforme')) return;
                         var inp = r.querySelector('.tv-ticket-input');
                         if (!inp || !inp.value.trim()) return;
                         if (!r.tvTicketPayload) {
@@ -879,7 +1084,7 @@
                     }
                     var valsToSave = vals.filter(function (v, idx) {
                         var row = ticketRows[idx];
-                        return v && row && !row.classList.contains('tv-introuvable-recorded');
+                        return v && row && !row.classList.contains('tv-introuvable-recorded') && !row.classList.contains('tv-non-conforme');
                     });
                     if (payloads.length !== valsToSave.length) {
                         showFeedbackModal(

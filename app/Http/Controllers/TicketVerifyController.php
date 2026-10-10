@@ -46,6 +46,20 @@ class TicketVerifyController extends Controller
 
         if ($result['status'] === 'found') {
             $ticket = $result['ticket'];
+
+            if (! empty($ticket['non_conforme'])) {
+                $motif = trim((string) ($ticket['motif_non_conforme'] ?? ''));
+
+                return response()->json([
+                    'valid' => false,
+                    'reason' => 'non_conforme',
+                    'ticket' => $ticket,
+                    'message' => 'Ce ticket a été rejeté : les informations ne sont pas conformes.'
+                        .($motif !== '' ? ' Motif : '.$motif.'.' : '')
+                        .' Vous pouvez le revérifier pour le rendre conforme.',
+                ]);
+            }
+
             $introuvables->removeIfExists($numeroSaisi);
 
             if (! empty($ticket['verification'])) {

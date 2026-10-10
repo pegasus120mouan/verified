@@ -17,6 +17,7 @@ class TicketIntrouvable extends Model
         'id_usine',
         'id_utilisateur',
         'raison',
+        'motif',
     ];
 
     public function utilisateur(): BelongsTo
@@ -58,11 +59,16 @@ class TicketIntrouvable extends Model
      * Enregistre un ticket introuvable (partagé entre tous les utilisateurs de cette base).
      * Retourne true si nouvel enregistrement.
      */
-    public static function record(string $numero, ?int $idUsine, int $userId, string $raison = 'not_found'): bool
+    public static function record(string $numero, ?int $idUsine, int $userId, string $raison = 'not_found', ?string $motif = null): bool
     {
         $numero = trim($numero);
         if ($numero === '') {
             return false;
+        }
+
+        $motif = $motif !== null ? trim($motif) : null;
+        if ($motif === '') {
+            $motif = null;
         }
 
         $existing = static::findByNumero($numero);
@@ -71,6 +77,7 @@ class TicketIntrouvable extends Model
             $existing->update([
                 'id_usine' => $idUsine ?? $existing->id_usine,
                 'raison' => $raison,
+                'motif' => $motif ?? $existing->motif,
             ]);
 
             return false;
@@ -81,6 +88,7 @@ class TicketIntrouvable extends Model
             'id_usine' => $idUsine,
             'id_utilisateur' => $userId,
             'raison' => $raison,
+            'motif' => $motif,
         ]);
 
         return true;

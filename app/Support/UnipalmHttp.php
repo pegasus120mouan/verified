@@ -40,6 +40,16 @@ class UnipalmHttp
         return rtrim($base, '/').'/'.$idTicket.'/verify';
     }
 
+    public static function rejectTicketUrl(int $idTicket): string
+    {
+        return preg_replace('#/verify$#', '/reject', self::markTicketVerifiedUrl($idTicket));
+    }
+
+    public static function conformTicketUrl(int $idTicket): string
+    {
+        return preg_replace('#/verify$#', '/conform', self::markTicketVerifiedUrl($idTicket));
+    }
+
     public static function client(): PendingRequest
     {
         $request = Http::timeout(30)->acceptJson();
