@@ -70,22 +70,28 @@ class Ticket extends Model
      */
     public static function existsByNumero(string $numero): bool
     {
+        return static::findByNumero($numero) !== null;
+    }
+
+    public static function findByNumero(string $numero): ?self
+    {
         $trimmed = trim($numero);
         if ($trimmed === '') {
-            return false;
+            return null;
         }
 
-        if (static::query()->where('numero_ticket', $trimmed)->exists()) {
-            return true;
+        $exact = static::query()->where('numero_ticket', $trimmed)->first();
+        if ($exact !== null) {
+            return $exact;
         }
 
         $compact = strtolower(str_replace(' ', '', preg_replace('/\s+/u', '', $trimmed) ?? ''));
         if ($compact === '') {
-            return false;
+            return null;
         }
 
         return static::query()
             ->whereRaw('LOWER(REPLACE(TRIM(numero_ticket), " ", "")) = ?', [$compact])
-            ->exists();
+            ->first();
     }
 }

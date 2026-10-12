@@ -131,11 +131,15 @@ class VerificationController extends Controller
         ];
 
         foreach ($numbers as $numero) {
-            if (Ticket::existsByNumero($numero)) {
+            $local = Ticket::findByNumero($numero);
+            if ($local !== null) {
                 $results[] = [
                     'numero' => $numero,
                     'statut' => 'deja_local',
                     'message' => 'Déjà enregistré en base locale (ticket vérifié).',
+                    'date_ticket' => $local->date_ticket?->toDateString(),
+                    'poids' => $local->poids,
+                    'created_at' => $local->created_at?->toDateTimeString(),
                 ];
                 $summary['deja_local']++;
 

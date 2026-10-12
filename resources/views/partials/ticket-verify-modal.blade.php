@@ -150,9 +150,6 @@
                 const btnNext = document.getElementById('tv-btn-next');
                 const btnBack = document.getElementById('tv-btn-back');
                 const btnSubmit = document.getElementById('tv-btn-submit');
-
-                const debouncers = new WeakMap();
-
                 const detailModalEl = document.getElementById('ticket-detail-modal');
                 let detailModal = null;
                 if (detailModalEl) {
@@ -610,6 +607,15 @@
                     }
                 }
 
+                function setRowVerifyButtonBusy(row, busy) {
+                    const btn = row.querySelector('.tv-ticket-verify-btn');
+                    if (!btn) return;
+                    btn.disabled = busy;
+                    btn.innerHTML = busy
+                        ? '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Vérification…'
+                        : '<i class="bx bx-check-circle me-1"></i>Vérifier';
+                }
+
                 function verifyInput(inputEl) {
                     const row = inputEl.closest('.tv-ticket-row');
                     if (!row || !verifyUrl) return;
@@ -617,10 +623,15 @@
                     const val = String(inputEl.value || '').trim();
                     if (val.length < 2) {
                         resetRowUI(row);
+                        const fb = row.querySelector('.tv-ticket-feedback');
+                        if (fb) fb.textContent = 'Saisissez le numéro du ticket avant de cliquer sur « Vérifier ».';
+                        inputEl.focus();
                         return;
                     }
 
+                    resetRowUI(row);
                     setRowLoading(row, true);
+                    setRowVerifyButtonBusy(row, true);
                     const q = new URLSearchParams();
                     q.set('numero', val);
                     if (usineId) q.set('id_usine', usineId);
@@ -702,6 +713,9 @@
                         .catch(function () {
                             setRowResult(row, false, 'Erreur réseau.');
                             dismissVerificationPendingFeedbackIfReady();
+                        })
+                        .finally(function () {
+                            setRowVerifyButtonBusy(row, false);
                         });
                 }
 
@@ -721,6 +735,9 @@
                             i +
                             '" name="tickets[]" autocomplete="off" placeholder="Numéro ou identifiant" />' +
                             '<span class="input-group-text tv-ticket-icon d-none px-3" style="min-width:3rem;justify-content:center;" aria-hidden="true"></span>' +
+                            '<button type="button" class="btn btn-primary tv-ticket-verify-btn">' +
+                            '<i class="bx bx-check-circle me-1"></i>Vérifier' +
+                            '</button>' +
                             '</div>' +
                             '<div class="small tv-ticket-feedback text-danger mt-1"></div>' +
                             '<div class="tv-ticket-summary d-none mt-2 p-2 rounded border bg-label-secondary bg-opacity-10 small">' +
@@ -739,14 +756,25 @@
                 fieldsBox.addEventListener('input', function (e) {
                     const el = e.target;
                     if (!el.classList.contains('tv-ticket-input')) return;
-                    const prev = debouncers.get(el);
-                    if (prev) clearTimeout(prev);
                     const row = el.closest('.tv-ticket-row');
                     if (row) resetRowUI(row);
-                    const t = setTimeout(function () {
-                        verifyInput(el);
-                    }, 450);
-                    debouncers.set(el, t);
+                });
+
+                fieldsBox.addEventListener('click', function (e) {
+                    const btn = e.target.closest('.tv-ticket-verify-btn');
+                    if (!btn || btn.disabled) return;
+                    const row = btn.closest('.tv-ticket-row');
+                    const inp = row ? row.querySelector('.tv-ticket-input') : null;
+                    if (inp) verifyInput(inp);
+                });
+
+                fieldsBox.addEventListener('keydown', function (e) {
+                    const el = e.target;
+                    if (e.key !== 'Enter' || !el.classList.contains('tv-ticket-input')) return;
+                    e.preventDefault();
+                    const row = el.closest('.tv-ticket-row');
+                    const btn = row ? row.querySelector('.tv-ticket-verify-btn') : null;
+                    if (btn && !btn.disabled) verifyInput(el);
                 });
 
                 document.querySelectorAll('.js-open-ticket-verify-modal').forEach(function (btn) {
@@ -1056,8 +1084,8 @@
                     if (pending.length) {
                         showFeedbackModal(
                             'warning',
-                            'Vérification en cours',
-                            'Veuillez attendre la fin de la vérification pour chaque numéro avant d’enregistrer.'
+                            'Tickets non vérifiés',
+                            'Cliquez sur « Vérifier » pour chaque numéro avant d’enregistrer.'
                         );
                         return;
                     }

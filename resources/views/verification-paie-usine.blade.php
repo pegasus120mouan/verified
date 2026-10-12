@@ -158,45 +158,31 @@
             <table class="table table-hover mb-0">
               <thead>
                 <tr>
-                  <th>N° ticket</th>
                   <th>Date ticket</th>
+                  <th>N° ticket</th>
                   <th>Poids</th>
-                  <th>Date création</th>
-                  <th>Statut</th>
-                  <th>Motif</th>
+                  <th class="text-center">Statut</th>
                 </tr>
               </thead>
               <tbody>
                 @foreach ($results as $row)
                   @php
                     $statut = $row['statut'] ?? '';
-                    $isFound = in_array($statut, ['trouve_api', 'deja_local']);
-                    $isIntrouvable = in_array($statut, ['introuvable', 'mauvaise_usine']);
-                    $icon = $isFound ? 'yes.png' : 'no.png';
-                    $dateTicket = isset($row['date_ticket']) ? \Carbon\Carbon::parse($row['date_ticket'])->format('d/m/Y') : '—';
-                    $poids = isset($row['poids']) ? number_format((float) $row['poids'], 0, ',', ' ') . ' kg' : '—';
-                    $createdAt = isset($row['created_at']) ? \Carbon\Carbon::parse($row['created_at'])->format('d/m/Y') : '—';
-                    $motif = match ($statut) {
-                        'introuvable', 'mauvaise_usine' => 'Introuvable dans la base de donnée Generale',
-                        'trouve_api' => 'Présent dans la base de donnée Generale',
-                        'deja_local' => 'Déjà enregistré en base locale',
-                        default => '—',
-                    };
+                    $isOk = in_array($statut, ['trouve_api', 'deja_local'], true);
+                    $dateTicket = ! empty($row['date_ticket']) ? \Carbon\Carbon::parse($row['date_ticket'])->format('d/m/Y') : '—';
+                    $poids = isset($row['poids']) && $row['poids'] !== '' ? number_format((float) $row['poids'], 0, ',', ' ').' kg' : '—';
                   @endphp
                   <tr data-statut="{{ $statut }}" class="ticket-row">
-                    <td class="fw-semibold">{{ $row['numero'] ?? '—' }}</td>
                     <td>{{ $dateTicket }}</td>
+                    <td class="fw-semibold">{{ $row['numero'] ?? '—' }}</td>
                     <td>{{ $poids }}</td>
-                    <td>{{ $createdAt }}</td>
-                    <td class="text-center"><img src="{{ asset('img/icons/unicons/' . $icon) }}" alt="{{ $isFound ? 'Trouvé' : 'Introuvable' }}" style="width: 24px; height: 24px;"></td>
-                    <td>
-                      @if ($isIntrouvable)
-                        <span class="badge bg-label-warning">{{ $motif }}</span>
-                      @elseif ($isFound)
-                        <span class="badge bg-label-success">{{ $motif }}</span>
-                      @else
-                        <span class="text-muted small">{{ $motif }}</span>
-                      @endif
+                    <td class="text-center">
+                      <img
+                        src="{{ asset('img/icons/unicons/'.($isOk ? 'yes.png' : 'no.png')) }}"
+                        alt="{{ $isOk ? 'OK' : 'Pas OK' }}"
+                        title="{{ $row['message'] ?? ($isOk ? 'OK' : 'Pas OK') }}"
+                        style="width: 24px; height: 24px;"
+                      />
                     </td>
                   </tr>
                 @endforeach
