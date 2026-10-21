@@ -111,6 +111,8 @@
                 $raisonLabel = match ($ticket->raison) {
                     'not_found' => 'Ticket introuvable dans la base Générale',
                     'non_conforme' => 'Ticket non conforme'.($ticket->motif ? ' : '.$ticket->motif : ''),
+                    'incorrect' => 'Informations non conformes'.($ticket->motif ? ' : '.$ticket->motif : ''),
+                    'wrong_usine' => 'Ticket d’une autre usine',
                     default => $ticket->raison,
                 };
               @endphp

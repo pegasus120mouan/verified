@@ -11,6 +11,9 @@
     aria-hidden="true"
     data-bs-backdrop="static"
     data-verify-url="{{ route('api.tickets.verify') }}"
+    data-report-introuvable-url="{{ route('api.tickets.report-introuvable') }}"
+    data-agents-url="{{ route('api.catalog.agents') }}"
+    data-vehicules-url="{{ route('api.catalog.vehicules') }}"
     data-mark-verified-url="{{ route('api.tickets.mark-verified') }}"
     data-reject-url="{{ route('api.tickets.reject') }}"
     data-conform-url="{{ route('api.tickets.conform') }}"
@@ -39,7 +42,7 @@
                     <p id="tv-count-error" class="text-danger small mt-2 d-none" role="alert"></p>
                 </div>
                 <div id="tv-step-fields" class="d-none">
-                    <p class="text-muted small mb-3">Saisissez les numéros ou identifiants des tickets.</p>
+                    <p class="text-muted small mb-3">Pour chaque ticket, saisissez le numéro, choisissez le chargé de mission et le véhicule, indiquez la date et le poids, puis lancez la vérification.</p>
                     <div id="tv-fields-container" class="d-flex flex-column gap-3"></div>
                 </div>
             </div>
@@ -118,7 +121,8 @@
             <div class="modal-body px-4 pt-3 pb-2">
                 <p class="mb-0 text-body lh-lg" id="tv-feedback-message"></p>
             </div>
-            <div class="modal-footer border-0 px-4 pb-4 pt-0">
+            <div class="modal-footer border-0 px-4 pb-4 pt-0 d-flex flex-column gap-2">
+                <button type="button" class="btn btn-warning w-100 py-2 fw-medium d-none" id="tv-feedback-action">Mettre en introuvable</button>
                 <button type="button" class="btn btn-primary w-100 py-2 fw-medium" data-bs-dismiss="modal">OK</button>
             </div>
         </div>
@@ -133,6 +137,9 @@
                 if (!modalEl || typeof bootstrap === 'undefined') return;
 
                 const verifyUrl = modalEl.getAttribute('data-verify-url');
+                const reportIntrouvableUrl = modalEl.getAttribute('data-report-introuvable-url');
+                const agentsUrl = modalEl.getAttribute('data-agents-url');
+                const vehiculesUrl = modalEl.getAttribute('data-vehicules-url');
                 const markVerifiedUrl = modalEl.getAttribute('data-mark-verified-url');
                 const rejectUrl = modalEl.getAttribute('data-reject-url');
                 const conformUrl = modalEl.getAttribute('data-conform-url');
@@ -162,6 +169,9 @@
                 let currentDetailConform = false;
                 let detailReturnRow = null;
                 let reopenVerifyAfterDetail = false;
+                let referenceAgents = [];
+                let referenceVehicules = [];
+                let catalogsPromise = null;
 
                 const feedbackModalEl = document.getElementById('tv-feedback-modal');
                 let feedbackModalBs = null;
@@ -200,8 +210,9 @@
                  * @param {string} title
                  * @param {string} message
                  * @param {function(): void} [onHidden]
+                 * @param {{label: string, onClick: function(): void}|null} [action]
                  */
-                function showFeedbackModal(variant, title, message, onHidden) {
+                function showFeedbackModal(variant, title, message, onHidden, action) {
                     if (!feedbackModalEl || !feedbackModalBs) {
                         window.alert(message);
                         if (typeof onHidden === 'function') {
@@ -250,6 +261,23 @@
 
                     if (titleEl) titleEl.textContent = title;
                     if (msgEl) msgEl.textContent = message;
+
+                    var actionBtn = document.getElementById('tv-feedback-action');
+                    if (actionBtn) {
+                        actionBtn.onclick = null;
+                        if (action && action.label && typeof action.onClick === 'function') {
+                            actionBtn.textContent = action.label;
+                            actionBtn.classList.remove('d-none');
+                            actionBtn.disabled = false;
+                            actionBtn.onclick = function () {
+                                actionBtn.disabled = true;
+                                action.onClick();
+                            };
+                        } else {
+                            actionBtn.classList.add('d-none');
+                            actionBtn.disabled = false;
+                        }
+                    }
 
                     verificationPendingFeedbackActive = title === 'Vérification en cours';
 
@@ -437,7 +465,7 @@
                         '<div class="mb-3"><strong>Usine :</strong><br><span>' +
                         esc(nz(t.nom_usine)) +
                         '</span></div>' +
-                        '<div class="mb-3"><strong>Agent :</strong><br><span>' +
+                        '<div class="mb-3"><strong>Chargé de mission :</strong><br><span>' +
                         joinAgent(t) +
                         '</span></div>' +
                         '<div class="mb-3"><strong>Véhicule :</strong><br><span>' +
@@ -526,6 +554,7 @@
                         fb.classList.add('text-warning');
                         fb.textContent = message || 'Ticket introuvable — enregistré pour suivi.';
                     }
+                    hideIntrouvableButton(row);
                 }
 
                 function resetRowUI(row) {
@@ -547,6 +576,99 @@
                     if (inp) {
                         inp.classList.remove('is-valid', 'is-invalid');
                     }
+                    hideIntrouvableButton(row);
+                }
+
+                function hideIntrouvableButton(row) {
+                    if (!row) return;
+                    row.tvIntrouvableRaison = '';
+                    row.tvIntrouvableMotif = '';
+                    const btn = row.querySelector('.tv-ticket-introuvable-btn');
+                    if (!btn) return;
+                    btn.classList.add('d-none');
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bx bx-error-circle me-1"></i>Mettre en introuvable';
+                }
+
+                function reportIntrouvable(row) {
+                    if (!row || !reportIntrouvableUrl || !csrfToken) {
+                        showFeedbackModal('danger', 'Configuration', 'Enregistrement dans les introuvables indisponible.');
+                        return;
+                    }
+                    const numero = String((row.querySelector('.tv-ticket-input') || {}).value || '').trim();
+                    const raison = row.tvIntrouvableRaison || '';
+                    if (numero.length < 2 || !raison) {
+                        showFeedbackModal('warning', 'Ticket', 'Vérifiez d’abord le ticket.');
+                        return;
+                    }
+                    const btn = row.querySelector('.tv-ticket-introuvable-btn');
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Enregistrement…';
+                    }
+                    const payload = {
+                        numero: numero,
+                        raison: raison,
+                        motif: row.tvIntrouvableMotif || '',
+                    };
+                    if (usineId) payload.id_usine = parseInt(usineId, 10);
+                    fetch(reportIntrouvableUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify(payload),
+                    })
+                        .then(function (r) {
+                            return r.text().then(function (text) {
+                                var j = {};
+                                try {
+                                    j = JSON.parse(text);
+                                } catch (e) {}
+                                return { ok: r.ok, body: j };
+                            });
+                        })
+                        .then(function (res) {
+                            var body = res.body || {};
+                            if (!res.ok || body.ok === false) {
+                                if (btn) {
+                                    btn.disabled = false;
+                                    btn.innerHTML = '<i class="bx bx-error-circle me-1"></i>Mettre en introuvable';
+                                }
+                                showFeedbackModal(
+                                    'danger',
+                                    'Échec',
+                                    body.message || 'Impossible d’enregistrer ce ticket dans les introuvables.'
+                                );
+                                return;
+                            }
+                            markRowIntrouvable(row, body.message || 'Ticket enregistré dans les introuvables.');
+                            showFeedbackModal(
+                                'success',
+                                'Introuvable',
+                                body.message || 'Ticket enregistré dans les introuvables.'
+                            );
+                        })
+                        .catch(function () {
+                            if (btn) {
+                                btn.disabled = false;
+                                btn.innerHTML = '<i class="bx bx-error-circle me-1"></i>Mettre en introuvable';
+                            }
+                            showFeedbackModal('danger', 'Réseau', 'Erreur réseau. Réessayez dans un instant.');
+                        });
+                }
+
+                function showIntrouvableButton(row, raison, motif) {
+                    const btn = row.querySelector('.tv-ticket-introuvable-btn');
+                    if (!btn) return;
+                    row.tvIntrouvableRaison = raison === 'mismatch' ? 'incorrect' : raison;
+                    row.tvIntrouvableMotif = motif || '';
+                    btn.classList.remove('d-none');
+                    btn.disabled = false;
                 }
 
                 function resetSteps() {
@@ -616,16 +738,205 @@
                         : '<i class="bx bx-check-circle me-1"></i>Vérifier';
                 }
 
+                function fetchJson(url) {
+                    return fetch(url, {
+                        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                        credentials: 'same-origin',
+                    }).then(function (r) {
+                        return r.text().then(function (text) {
+                            var j = {};
+                            try {
+                                j = JSON.parse(text);
+                            } catch (e) {}
+                            return { ok: r.ok, body: j };
+                        });
+                    });
+                }
+
+                function catalogItems(list, idKey, labelOf) {
+                    return (Array.isArray(list) ? list : [])
+                        .map(function (item) {
+                            return { id: item[idKey], label: labelOf(item) };
+                        })
+                        .filter(function (item) {
+                            return item.id && item.label;
+                        })
+                        .sort(function (a, b) {
+                            return a.label.localeCompare(b.label, 'fr', { sensitivity: 'base' });
+                        });
+                }
+
+                function loadCatalogs() {
+                    if (referenceAgents.length && referenceVehicules.length) {
+                        return Promise.resolve();
+                    }
+                    if (catalogsPromise) return catalogsPromise;
+                    catalogsPromise = Promise.all([fetchJson(agentsUrl), fetchJson(vehiculesUrl)])
+                        .then(function (pair) {
+                            var agentsBody = pair[0].body || {};
+                            var vehiculesBody = pair[1].body || {};
+                            if (!pair[0].ok || !pair[1].ok) {
+                                throw new Error(
+                                    agentsBody.message ||
+                                        vehiculesBody.message ||
+                                        'Impossible de charger les chargés de mission et les véhicules.'
+                                );
+                            }
+                            referenceAgents = catalogItems(agentsBody.agents, 'id_agent', function (agent) {
+                                return [agent.nom, agent.prenom]
+                                    .filter(function (part) {
+                                        return part && String(part).trim();
+                                    })
+                                    .join(' ')
+                                    .trim();
+                            });
+                            referenceVehicules = catalogItems(vehiculesBody.vehicules, 'vehicules_id', function (vehicule) {
+                                var matricule = vehicule.matricule_vehicule ? String(vehicule.matricule_vehicule).trim() : '';
+                                var type = vehicule.type_label ? String(vehicule.type_label).trim() : '';
+                                if (matricule && type) return matricule + ' — ' + type;
+                                return matricule || type;
+                            });
+                            if (!referenceAgents.length || !referenceVehicules.length) {
+                                throw new Error('Les listes des chargés de mission ou des véhicules sont vides.');
+                            }
+                        })
+                        .catch(function (err) {
+                            referenceAgents = [];
+                            referenceVehicules = [];
+                            catalogsPromise = null;
+                            throw err;
+                        });
+                    return catalogsPromise;
+                }
+
+                function readRowCriteria(row) {
+                    const numero = String((row.querySelector('.tv-ticket-input') || {}).value || '').trim();
+                    const idAgent = String((row.querySelector('.tv-agent-id') || {}).value || '').trim();
+                    const vehiculeId = String((row.querySelector('.tv-vehicule-id') || {}).value || '').trim();
+                    const dateTicket = String((row.querySelector('.tv-date') || {}).value || '').trim();
+                    const poids = String((row.querySelector('.tv-poids') || {}).value || '').trim();
+                    if (numero.length < 2) {
+                        return { error: 'Saisissez le numéro du ticket (au moins 2 caractères).', focus: '.tv-ticket-input' };
+                    }
+                    if (!idAgent) {
+                        return { error: 'Sélectionnez le chargé de mission dans la liste.', focus: '.tv-agent-input' };
+                    }
+                    if (!vehiculeId) {
+                        return { error: 'Sélectionnez le véhicule dans la liste.', focus: '.tv-vehicule-input' };
+                    }
+                    if (!dateTicket) {
+                        return { error: 'Sélectionnez la date du ticket.', focus: '.tv-date' };
+                    }
+                    if (poids === '' || isNaN(parseFloat(poids)) || parseFloat(poids) < 0) {
+                        return { error: 'Saisissez le poids en kilogrammes.', focus: '.tv-poids' };
+                    }
+                    return { numero: numero, idAgent: idAgent, vehiculeId: vehiculeId, dateTicket: dateTicket, poids: poids };
+                }
+
+                function bindCombo(row, inputClass, valueClass, items) {
+                    const input = row.querySelector(inputClass);
+                    const hidden = row.querySelector(valueClass);
+                    const menu = input ? input.parentElement.querySelector('.tv-combo-menu') : null;
+                    if (!input || !hidden || !menu) return;
+                    let shown = [];
+                    let active = -1;
+
+                    function closeMenu() {
+                        menu.classList.add('d-none');
+                        menu.innerHTML = '';
+                        active = -1;
+                    }
+
+                    function highlight() {
+                        menu.querySelectorAll('.tv-combo-item').forEach(function (el, index) {
+                            el.classList.toggle('active', index === active);
+                        });
+                    }
+
+                    function choose(index) {
+                        const item = shown[index];
+                        if (!item) return;
+                        input.value = item.label;
+                        hidden.value = String(item.id);
+                        closeMenu();
+                        resetRowUI(row);
+                    }
+
+                    function render(query) {
+                        const q = String(query || '').trim().toLowerCase();
+                        shown = items
+                            .filter(function (item) {
+                                return q === '' || item.label.toLowerCase().indexOf(q) !== -1;
+                            })
+                            .slice(0, 40);
+                        menu.innerHTML = '';
+                        if (!shown.length) {
+                            menu.innerHTML = '<div class="tv-combo-empty">Aucun résultat</div>';
+                        } else {
+                            shown.forEach(function (item, index) {
+                                const btn = document.createElement('button');
+                                btn.type = 'button';
+                                btn.className = 'tv-combo-item';
+                                btn.textContent = item.label;
+                                btn.addEventListener('mousedown', function (e) {
+                                    e.preventDefault();
+                                    choose(index);
+                                });
+                                menu.appendChild(btn);
+                            });
+                        }
+                        menu.classList.remove('d-none');
+                        active = -1;
+                    }
+
+                    input.addEventListener('focus', function () {
+                        render(input.value);
+                    });
+                    input.addEventListener('input', function () {
+                        hidden.value = '';
+                        const typed = input.value.trim().toLowerCase();
+                        const matches = items.filter(function (item) {
+                            return item.label.toLowerCase() === typed;
+                        });
+                        if (matches.length === 1) {
+                            hidden.value = String(matches[0].id);
+                        }
+                        render(input.value);
+                    });
+                    input.addEventListener('keydown', function (e) {
+                        if (menu.classList.contains('d-none')) return;
+                        if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            active = Math.min(shown.length - 1, active + 1);
+                            highlight();
+                        } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            active = Math.max(0, active - 1);
+                            highlight();
+                        } else if (e.key === 'Enter') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (active >= 0) choose(active);
+                        } else if (e.key === 'Escape') {
+                            closeMenu();
+                        }
+                    });
+                    input.addEventListener('blur', function () {
+                        setTimeout(closeMenu, 150);
+                    });
+                }
+
                 function verifyInput(inputEl) {
                     const row = inputEl.closest('.tv-ticket-row');
                     if (!row || !verifyUrl) return;
 
-                    const val = String(inputEl.value || '').trim();
-                    if (val.length < 2) {
+                    const criteria = readRowCriteria(row);
+                    if (criteria.error) {
                         resetRowUI(row);
                         const fb = row.querySelector('.tv-ticket-feedback');
-                        if (fb) fb.textContent = 'Saisissez le numéro du ticket avant de cliquer sur « Vérifier ».';
-                        inputEl.focus();
+                        if (fb) fb.textContent = criteria.error;
+                        const focusEl = row.querySelector(criteria.focus);
+                        if (focusEl) focusEl.focus();
                         return;
                     }
 
@@ -633,7 +944,11 @@
                     setRowLoading(row, true);
                     setRowVerifyButtonBusy(row, true);
                     const q = new URLSearchParams();
-                    q.set('numero', val);
+                    q.set('numero', criteria.numero);
+                    q.set('id_agent', criteria.idAgent);
+                    q.set('vehicule_id', criteria.vehiculeId);
+                    q.set('date_ticket', criteria.dateTicket);
+                    q.set('poids', criteria.poids);
                     if (usineId) q.set('id_usine', usineId);
 
                     fetch(verifyUrl + '?' + q.toString(), {
@@ -665,20 +980,50 @@
                                 }
                             } else {
                                 var msg =
+                                    (body.errors && (function () {
+                                        var keys = Object.keys(body.errors);
+                                        return keys.length && body.errors[keys[0]] && body.errors[keys[0]][0]
+                                            ? body.errors[keys[0]][0]
+                                            : '';
+                                    })()) ||
                                     body.message ||
                                     body.error ||
-                                    (body.errors && body.errors.numero && body.errors.numero[0]) ||
                                     'Ticket introuvable.';
-                                if (body.reason === 'not_found' && body.recorded) {
-                                    markRowIntrouvable(row, msg);
+                                var reportHint = body.can_report
+                                    ? ' Vous pouvez le mettre dans les introuvables.'
+                                    : '';
+                                if (body.reason === 'not_found') {
+                                    setRowResult(row, false, msg);
+                                    showIntrouvableButton(row, body.reason, msg);
                                     showFeedbackModal(
                                         'warning',
                                         'Ticket introuvable',
-                                        msg || 'Ticket introuvable — enregistré pour suivi.'
+                                        (msg || 'Ticket introuvable dans la base générale.') + reportHint,
+                                        null,
+                                        { label: 'Mettre en introuvable', onClick: function () { reportIntrouvable(row); } }
                                     );
                                 } else {
                                     setRowResult(row, false, msg);
-                                    if (body.reason === 'already_verified') {
+                                    if (body.can_report) {
+                                        showIntrouvableButton(row, body.reason, msg);
+                                    }
+                                    if (body.reason === 'mismatch') {
+                                        showFeedbackModal(
+                                            'warning',
+                                            'Informations non conformes',
+                                            (msg || 'Les informations saisies ne correspondent pas à ce ticket.') + reportHint,
+                                            null,
+                                            { label: 'Mettre en introuvable', onClick: function () { reportIntrouvable(row); } }
+                                        );
+                                    } else if (body.reason === 'wrong_usine') {
+                                        showFeedbackModal(
+                                            'warning',
+                                            'Autre usine',
+                                            (msg || 'Ticket trouvé mais il n’appartient pas à cette usine.') + reportHint,
+                                            null,
+                                            { label: 'Mettre en introuvable', onClick: function () { reportIntrouvable(row); } }
+                                        );
+                                    } else if (body.reason === 'already_verified') {
                                         showFeedbackModal(
                                             'warning',
                                             'Ticket déjà vérifié',
@@ -723,44 +1068,104 @@
                     fieldsBox.innerHTML = '';
                     for (let i = 1; i <= n; i++) {
                         const row = document.createElement('div');
-                        row.className = 'tv-ticket-row';
+                        row.className = 'tv-ticket-row border rounded p-3';
                         row.innerHTML =
-                            '<label class="form-label mb-1" for="tv-ticket-' +
+                            '<div class="fw-semibold mb-3">Ticket ' +
                             i +
-                            '">Ticket ' +
+                            '</div>' +
+                            '<div class="row g-3">' +
+                            '<div class="col-md-6">' +
+                            '<label class="form-label" for="tv-ticket-' +
                             i +
-                            '</label>' +
+                            '">Numéro de ticket</label>' +
                             '<div class="input-group">' +
                             '<input type="text" class="form-control tv-ticket-input" id="tv-ticket-' +
                             i +
                             '" name="tickets[]" autocomplete="off" placeholder="Numéro ou identifiant" />' +
                             '<span class="input-group-text tv-ticket-icon d-none px-3" style="min-width:3rem;justify-content:center;" aria-hidden="true"></span>' +
+                            '</div></div>' +
+                            '<div class="col-md-6">' +
+                            '<label class="form-label" for="tv-agent-' +
+                            i +
+                            '">Chargé de mission</label>' +
+                            '<div class="tv-combo position-relative">' +
+                            '<input type="text" class="form-control tv-combo-input tv-agent-input" id="tv-agent-' +
+                            i +
+                            '" autocomplete="off" placeholder="Rechercher un chargé de mission" />' +
+                            '<input type="hidden" class="tv-agent-id" />' +
+                            '<div class="tv-combo-menu d-none"></div>' +
+                            '</div></div>' +
+                            '<div class="col-md-6">' +
+                            '<label class="form-label" for="tv-vehicule-' +
+                            i +
+                            '">Véhicule</label>' +
+                            '<div class="tv-combo position-relative">' +
+                            '<input type="text" class="form-control tv-combo-input tv-vehicule-input" id="tv-vehicule-' +
+                            i +
+                            '" autocomplete="off" placeholder="Rechercher un véhicule" />' +
+                            '<input type="hidden" class="tv-vehicule-id" />' +
+                            '<div class="tv-combo-menu d-none"></div>' +
+                            '</div></div>' +
+                            '<div class="col-md-3">' +
+                            '<label class="form-label" for="tv-date-' +
+                            i +
+                            '">Date ticket</label>' +
+                            '<input type="date" class="form-control tv-date" id="tv-date-' +
+                            i +
+                            '" />' +
+                            '</div>' +
+                            '<div class="col-md-3">' +
+                            '<label class="form-label" for="tv-poids-' +
+                            i +
+                            '">Poids (kg)</label>' +
+                            '<input type="number" class="form-control tv-poids" id="tv-poids-' +
+                            i +
+                            '" min="0" step="0.01" placeholder="Ex. 5020" />' +
+                            '</div></div>' +
+                            '<div class="d-flex justify-content-end gap-2 mt-3">' +
+                            '<button type="button" class="btn btn-warning d-none tv-ticket-introuvable-btn">' +
+                            '<i class="bx bx-error-circle me-1"></i>Mettre en introuvable' +
+                            '</button>' +
                             '<button type="button" class="btn btn-primary tv-ticket-verify-btn">' +
                             '<i class="bx bx-check-circle me-1"></i>Vérifier' +
-                            '</button>' +
-                            '</div>' +
-                            '<div class="small tv-ticket-feedback text-danger mt-1"></div>' +
+                            '</button></div>' +
+                            '<div class="small tv-ticket-feedback text-danger mt-2"></div>' +
                             '<div class="tv-ticket-summary d-none mt-2 p-2 rounded border bg-label-secondary bg-opacity-10 small">' +
                             '<div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-2">' +
                             '<div><strong>Date du ticket :</strong> <span class="tv-sum-date"></span></div>' +
                             '<div><strong>Usine :</strong> <span class="tv-sum-usine"></span></div>' +
-                            '<div><strong>Agent :</strong> <span class="tv-sum-agent"></span></div>' +
+                            '<div><strong>Chargé de mission :</strong> <span class="tv-sum-agent"></span></div>' +
                             '<div><strong>Véhicule :</strong> <span class="tv-sum-veh"></span></div>' +
                             '<div><strong>Poids ticket :</strong> <span class="tv-sum-poids"></span></div>' +
                             '<div><strong>Prix unitaire :</strong> <span class="tv-sum-prix"></span></div>' +
                             '</div></div>';
                         fieldsBox.appendChild(row);
+                        bindCombo(row, '.tv-agent-input', '.tv-agent-id', referenceAgents);
+                        bindCombo(row, '.tv-vehicule-input', '.tv-vehicule-id', referenceVehicules);
                     }
                 }
 
                 fieldsBox.addEventListener('input', function (e) {
                     const el = e.target;
-                    if (!el.classList.contains('tv-ticket-input')) return;
+                    if (
+                        !el.classList.contains('tv-ticket-input') &&
+                        !el.classList.contains('tv-date') &&
+                        !el.classList.contains('tv-poids') &&
+                        !el.classList.contains('tv-combo-input')
+                    ) {
+                        return;
+                    }
                     const row = el.closest('.tv-ticket-row');
                     if (row) resetRowUI(row);
                 });
 
                 fieldsBox.addEventListener('click', function (e) {
+                    const reportBtn = e.target.closest('.tv-ticket-introuvable-btn');
+                    if (reportBtn) {
+                        if (reportBtn.disabled) return;
+                        reportIntrouvable(reportBtn.closest('.tv-ticket-row'));
+                        return;
+                    }
                     const btn = e.target.closest('.tv-ticket-verify-btn');
                     if (!btn || btn.disabled) return;
                     const row = btn.closest('.tv-ticket-row');
@@ -768,13 +1173,28 @@
                     if (inp) verifyInput(inp);
                 });
 
+                fieldsBox.addEventListener('change', function (e) {
+                    const el = e.target;
+                    if (!el.classList.contains('tv-date') && !el.classList.contains('tv-poids')) return;
+                    const row = el.closest('.tv-ticket-row');
+                    if (row) resetRowUI(row);
+                });
+
                 fieldsBox.addEventListener('keydown', function (e) {
                     const el = e.target;
-                    if (e.key !== 'Enter' || !el.classList.contains('tv-ticket-input')) return;
+                    if (e.key !== 'Enter') return;
+                    if (
+                        !el.classList.contains('tv-ticket-input') &&
+                        !el.classList.contains('tv-date') &&
+                        !el.classList.contains('tv-poids')
+                    ) {
+                        return;
+                    }
                     e.preventDefault();
                     const row = el.closest('.tv-ticket-row');
                     const btn = row ? row.querySelector('.tv-ticket-verify-btn') : null;
-                    if (btn && !btn.disabled) verifyInput(el);
+                    const inp = row ? row.querySelector('.tv-ticket-input') : null;
+                    if (btn && !btn.disabled && inp) verifyInput(inp);
                 });
 
                 document.querySelectorAll('.js-open-ticket-verify-modal').forEach(function (btn) {
@@ -1032,14 +1452,27 @@
                         showErr('Maximum : ' + MAX + ' tickets.');
                         return;
                     }
-                    buildFields(raw);
-                    stepCount.classList.add('d-none');
-                    stepFields.classList.remove('d-none');
-                    btnNext.classList.add('d-none');
-                    btnBack.classList.remove('d-none');
-                    btnSubmit.classList.remove('d-none');
-                    const first = fieldsBox.querySelector('input');
-                    if (first) first.focus();
+                    const prevLabel = btnNext.textContent;
+                    btnNext.disabled = true;
+                    btnNext.textContent = 'Chargement…';
+                    loadCatalogs()
+                        .then(function () {
+                            buildFields(raw);
+                            stepCount.classList.add('d-none');
+                            stepFields.classList.remove('d-none');
+                            btnNext.classList.add('d-none');
+                            btnBack.classList.remove('d-none');
+                            btnSubmit.classList.remove('d-none');
+                            const first = fieldsBox.querySelector('input');
+                            if (first) first.focus();
+                        })
+                        .catch(function (err) {
+                            showErr(err && err.message ? err.message : 'Impossible de charger les listes.');
+                        })
+                        .finally(function () {
+                            btnNext.disabled = false;
+                            btnNext.textContent = prevLabel;
+                        });
                 });
 
                 btnBack.addEventListener('click', function () {
@@ -1057,10 +1490,15 @@
                     const vals = Array.from(inputs).map(function (i) {
                         return i.value.trim();
                     });
-                    if (vals.some(function (v) {
-                        return v === '';
-                    })) {
-                        showFeedbackModal('warning', 'Champs incomplets', 'Veuillez remplir tous les champs.');
+                    const incompleteRow = Array.from(fieldsBox.querySelectorAll('.tv-ticket-row')).find(function (r) {
+                        if (r.classList.contains('tv-introuvable-recorded') || r.classList.contains('tv-non-conforme')) return false;
+                        return !!readRowCriteria(r).error;
+                    });
+                    if (incompleteRow) {
+                        const criteria = readRowCriteria(incompleteRow);
+                        showFeedbackModal('warning', 'Champs incomplets', criteria.error || 'Veuillez remplir tous les champs.');
+                        const focusEl = incompleteRow.querySelector(criteria.focus);
+                        if (focusEl) focusEl.focus();
                         return;
                     }
                     const invalid = Array.from(inputs).filter(function (i) {
@@ -1195,4 +1633,36 @@
                 });
             })();
         </script>
+<style>
+    .tv-combo-menu {
+        position: absolute;
+        z-index: 30;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        max-height: 220px;
+        overflow: auto;
+        background: #fff;
+        border: 1px solid #d9dee3;
+        border-radius: 0.375rem;
+        box-shadow: 0 0.25rem 1rem rgba(67, 89, 113, 0.12);
+    }
+    .tv-combo-item,
+    .tv-combo-empty {
+        display: block;
+        width: 100%;
+        padding: 0.45rem 0.75rem;
+        border: 0;
+        background: transparent;
+        text-align: left;
+        font-size: 0.9rem;
+    }
+    .tv-combo-item:hover,
+    .tv-combo-item.active {
+        background: #f5f5f9;
+    }
+    .tv-combo-empty {
+        color: #a1acb8;
+    }
+</style>
 @endpush

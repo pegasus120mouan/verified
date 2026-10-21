@@ -29,6 +29,28 @@ class UnipalmHttp
         return config('unipalm.base_url').'/api/verif/tickets';
     }
 
+    public static function agentsUrl(): string
+    {
+        $explicit = config('unipalm.agents_url');
+
+        if (is_string($explicit) && $explicit !== '') {
+            return $explicit;
+        }
+
+        return config('unipalm.base_url').'/api/verif/agents';
+    }
+
+    public static function vehiculesUrl(): string
+    {
+        $explicit = config('unipalm.vehicules_url');
+
+        if (is_string($explicit) && $explicit !== '') {
+            return $explicit;
+        }
+
+        return config('unipalm.base_url').'/api/verif/vehicules';
+    }
+
     public static function markTicketVerifiedUrl(int $idTicket): string
     {
         $explicit = config('unipalm.mes_tickets_url');

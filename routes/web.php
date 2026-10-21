@@ -7,9 +7,11 @@ use App\Http\Controllers\TicketConformController;
 use App\Http\Controllers\TicketIntrouvableController;
 use App\Http\Controllers\TicketMarkVerifiedController;
 use App\Http\Controllers\TicketRejectController;
+use App\Http\Controllers\TicketReportIntrouvableController;
 use App\Http\Controllers\TicketStoreController;
 use App\Http\Controllers\TicketVerifyController;
 use App\Http\Controllers\UsinesCatalogController;
+use App\Http\Controllers\VerifCatalogController;
 use App\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
 
@@ -56,7 +58,10 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/tickets', [TicketController::class, 'index'])->name('tickets.index');
     Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');
 
+    Route::get('/api/catalog/agents', [VerifCatalogController::class, 'agents'])->name('api.catalog.agents');
+    Route::get('/api/catalog/vehicules', [VerifCatalogController::class, 'vehicules'])->name('api.catalog.vehicules');
     Route::get('/api/tickets/verify', TicketVerifyController::class)->name('api.tickets.verify');
+    Route::post('/api/tickets/introuvable', TicketReportIntrouvableController::class)->name('api.tickets.report-introuvable');
     Route::post('/api/tickets/mark-verified', TicketMarkVerifiedController::class)->name('api.tickets.mark-verified');
     Route::post('/api/tickets/reject', TicketRejectController::class)->name('api.tickets.reject');
     Route::post('/api/tickets/conform', TicketConformController::class)->name('api.tickets.conform');

@@ -10,4 +10,8 @@ return [
 
     'mes_tickets_url' => env('VERIF_MES_TICKETS_URL'),
 
+    'agents_url' => env('VERIF_AGENTS_URL'),
+
+    'vehicules_url' => env('VERIF_VEHICULES_URL'),
+
 ];

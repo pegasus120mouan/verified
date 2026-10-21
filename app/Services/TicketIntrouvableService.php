@@ -55,6 +55,18 @@ class TicketIntrouvableService
                 .'.';
         }
 
+        if ($record->raison === 'incorrect') {
+            return 'Ce ticket a déjà été signalé comme introuvable : les informations ne correspondent pas'
+                .($date !== '' ? ' le '.$date : '')
+                .' par '.$par.'.';
+        }
+
+        if ($record->raison === 'wrong_usine') {
+            return 'Ce ticket a déjà été signalé comme introuvable : il appartient à une autre usine'
+                .($date !== '' ? ' (le '.$date.')' : '')
+                .' par '.$par.'.';
+        }
+
         return 'Ce numéro a déjà été signalé comme introuvable'
             .($date !== '' ? ' le '.$date : '')
             .' par '.$par.'.';
