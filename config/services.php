@@ -52,7 +52,7 @@ return [
         ),
         'usines_catalog_url' => env(
             'VERIF_USINES_CATALOG_URL',
-            'https://api.objetombrepegasus.online/api/verif/usines.php'
+            rtrim(env('UNIPALM_API_URL', 'http://v2-unipalm.test'), '/').'/api/verif/usines'
         ),
     ],
 
